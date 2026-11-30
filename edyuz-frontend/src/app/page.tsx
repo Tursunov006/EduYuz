@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, Target, Wallet, Users } from 'lucide-react';
 import { api, apiFetch } from '@/lib/api';
 import ThemeToggle from '@/components/ThemeToggle';
 import AnketaLinkButton from '@/components/AnketaLinkButton';
 import PlatformNewsFeed from '@/components/PlatformNewsFeed';
+import StatsCard from '@/components/StatsCard';
 
 // Figma: "EduYuz Dashboard v2"
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
@@ -181,45 +182,48 @@ export default function DashboardPage() {
       {/* Ko'rsatkichlar */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <button onClick={editTarget} className="text-left" title="Oylik rejani o‘zgartirish">
-          <Card className="h-full px-5 py-[18px] space-y-1.5 hover:border-indigo-300 transition">
-            <p className="text-[13px] font-medium text-slate-500">Oylik kassa rejasi</p>
-            <p className="flex items-baseline gap-1.5">
-              <span className="text-[30px] font-bold text-slate-900 leading-tight">{fmt(target)}</span>
-              <span className="text-[13px] text-slate-500">so‘m</span>
-            </p>
+          <StatsCard
+            title="Oylik kassa rejasi"
+            value={fmt(target)}
+            unit="so‘m"
+            icon={Target}
+            tone="indigo"
+            className="h-full"
+          >
             {target > 0 ? <Pill tone="indigo">Reja belgilangan</Pill> : <Pill tone="indigo">Rejani belgilash</Pill>}
-          </Card>
+          </StatsCard>
         </button>
 
-        <Card className="px-5 py-[18px] space-y-1.5">
-          <p className="text-[13px] font-medium text-slate-500">Joriy oy tushumi</p>
-          <p className="flex items-baseline gap-1.5">
-            <span className="text-[30px] font-bold text-slate-900 leading-tight">{loading ? '…' : fmt(month.cur)}</span>
-            <span className="text-[13px] text-slate-500">so‘m</span>
-          </p>
+        <StatsCard
+          title="Joriy oy tushumi"
+          value={loading ? '…' : fmt(month.cur)}
+          unit="so‘m"
+          change={month.delta}
+          icon={Wallet}
+          tone="emerald"
+        >
           {month.cur === 0 ? (
             <Pill tone="green">Hali to‘lov qabul qilinmagan</Pill>
           ) : progress !== null ? (
             <Pill tone="green">Rejaning {progress}% bajarildi</Pill>
-          ) : month.delta !== null ? (
-            <Pill tone={month.delta >= 0 ? 'green' : 'rose'}>{month.delta >= 0 ? '+' : ''}{month.delta}% o‘tgan oyga nisbatan</Pill>
-          ) : (
+          ) : month.delta === null ? (
             <Pill tone="green">{income.filter((p) => new Date(p.paidAt).getMonth() === now.getMonth()).length} ta to‘lov</Pill>
-          )}
-        </Card>
+          ) : null}
+        </StatsCard>
 
-        <Card className="px-5 py-[18px] space-y-1.5">
-          <p className="text-[13px] font-medium text-slate-500">Faol o‘quvchilar</p>
-          <p className="flex items-baseline gap-1.5">
-            <span className="text-[30px] font-bold text-slate-900 leading-tight">{loading ? '…' : activeStudents.length}</span>
-            <span className="text-[13px] text-slate-500">nafar</span>
-          </p>
+        <StatsCard
+          title="Faol o‘quvchilar"
+          value={loading ? '…' : activeStudents.length}
+          unit="nafar"
+          icon={Users}
+          tone="violet"
+        >
           {studentsInGroups > 0 ? (
             <Pill tone="violet">{studentsInGroups} nafari {groups.length} ta guruhda</Pill>
           ) : (
             <Pill tone="violet">Guruhga biriktirilgan o‘quvchi yo‘q</Pill>
           )}
-        </Card>
+        </StatsCard>
       </div>
 
       {/* Grafik va tezkor amallar */}
