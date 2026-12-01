@@ -1,0 +1,13 @@
+# EduYuz ovozli yordamchi (kompyuteringizda ishga tushiriladi)
+# O'rnatish: python -m venv .venv && .venv\Scripts\activate (Windows) / source .venv/bin/activate && pip install -r requirements.txt
+numpy>=1.26
+sounddevice>=0.4.6        # mikrofon (Linux'da: sudo apt install libportaudio2)
+pygame>=2.5               # ovozni ijro etish
+requests>=2.31            # EduYuz API
+python-dotenv>=1.0        # .env fayldan kalitlarni o'qish
+openai>=1.40              # OpenRouter va Gemini (OpenAI-mos API)
+elevenlabs>=1.0           # ovoz sintezi (TTS)
+torch>=2.2                # STT modeli uchun (katta: ~2 GB)
+transformers>=4.40        # Facebook MMS (STT)
+# tkinter Python bilan birga keladi (Linux'da: sudo apt install python3-tk)
+pytest>=8.0               # testlar uchun
