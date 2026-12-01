@@ -120,3 +120,23 @@ def test_wav_bytes_header():
     from speech import to_wav_bytes
     b = to_wav_bytes(np.zeros(16000, dtype="float32"))
     assert b[:4] == b"RIFF" and len(b) == 44 + 32000
+
+
+class ApiClient(FakeClient):
+    def _req(self, method, path, **kw):
+        self.calls.append((method, path, kw))
+        return {"ok": True}
+
+
+def test_generic_write_needs_confirm_and_blocks_auth():
+    c = ApiClient()
+    ex = ToolExecutor(c)
+    out = json.loads(ex.run("propose_api_write", {"method": "POST", "path": "/payments",
+                     "body": {"studentId": "s1", "amount": 300000, "paymentMethod": "cash"}, "summary": "To'lov"}))
+    assert out["status"] == "pending" and c.calls == []
+    json.loads(ex.run("confirm_pending_action", {}))
+    assert c.calls[0][:2] == ("POST", "/payments")
+    assert "error" in json.loads(ex.run("propose_api_write", {"method": "DELETE", "path": "/auth/login", "summary": "x"}))
+    assert "error" in json.loads(ex.run("api_get", {"path": "/centers"}))
+    json.loads(ex.run("api_get", {"path": "groups"}))
+    assert c.calls[-1][:2] == ("GET", "/groups")

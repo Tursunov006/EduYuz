@@ -1,4 +1,5 @@
 """LLM bilan suhbat va asboblarni chaqirish sikli (OpenAI-mos API: OpenRouter, Gemini)."""
+import datetime
 import json
 
 from openai import OpenAI
@@ -13,7 +14,7 @@ class Agent:
     def __init__(self, executor, models=None, client_factory=None):
         self.executor = executor
         self.models = models or config.FALLBACK_CHAIN
-        self.history = [{"role": "system", "content": config.SYSTEM_INSTRUCTION}]
+        self.history = [{"role": "system", "content": config.SYSTEM_INSTRUCTION + f"\nBugungi sana: {datetime.date.today().isoformat()}"}]
         self._factory = client_factory or self._default_factory
 
     @staticmethod
@@ -22,14 +23,14 @@ class Agent:
         return OpenAI(base_url=p["base_url"], api_key=p["api_key"])
 
     def _complete(self, messages):
-        last = None
+        errors = []
         for provider, model in self.models:
             try:
                 return self._factory(provider).chat.completions.create(
                     model=model, messages=messages, tools=TOOLS, tool_choice="auto", temperature=0.2)
             except Exception as e:  # keyingi modelga o'tamiz
-                last = e
-        raise RuntimeError(f"Hech bir model javob bermadi: {last}")
+                errors.append(f"{model}: {str(e)[:150]}")
+        raise RuntimeError("Hech bir model javob bermadi:\n" + "\n".join(errors))
 
     def ask(self, text, on_tool=None):
         self.history.append({"role": "user", "content": text})
