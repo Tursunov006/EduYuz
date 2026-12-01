@@ -160,7 +160,7 @@ def test_debt_report():
 
     class C:
         def _req(self, m, p, **k):
-            return [{"fullName": "A", "balance": -200000, "parentPhone": "+998901112233", "status": "active"},
+            return [{"fullName": "A", "balance": "-200000", "parentPhone": "+998901112233", "status": "active"},
                     {"fullName": "B", "balance": 50000, "status": "active"},
                     {"fullName": "C", "balance": -500000, "status": "dropped"}]
     r = tb.debt_report(C())

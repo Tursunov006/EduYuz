@@ -26,14 +26,18 @@ def debt_report(client):
     """Balansi manfiy (qarzdor) o'quvchilar ro'yxati, eng katta qarz birinchi."""
     data = client._req("GET", "/students")
     items = data if isinstance(data, list) else data.get("items", [])
-    debtors = sorted((s for s in items if (s.get("balance") or 0) < 0 and s.get("status", "active") == "active"),
-                     key=lambda s: s.get("balance") or 0)
+    def bal(s):
+        try:
+            return float(s.get("balance") or 0)
+        except (TypeError, ValueError):
+            return 0.0
+    debtors = sorted((s for s in items if bal(s) < 0 and s.get("status", "active") == "active"), key=bal)
     if not debtors:
         return "Bugun qarzdor o'quvchi yo'q."
-    total = sum(-(s.get("balance") or 0) for s in debtors)
+    total = sum(-bal(s) for s in debtors)
     lines = [f"Qarzdorlar: {len(debtors)} ta, jami {total:,.0f} so'm".replace(",", " ")]
     for s in debtors[:40]:
-        lines.append(f"- {s.get('fullName')}: {-(s.get('balance') or 0):,.0f} so'm, {s.get('parentPhone') or ''}".replace(",", " "))
+        lines.append(f"- {s.get('fullName')}: {-bal(s):,.0f} so'm, {s.get('parentPhone') or ''}".replace(",", " "))
     if len(debtors) > 40:
         lines.append(f"... va yana {len(debtors) - 40} ta")
     return "\n".join(lines)
