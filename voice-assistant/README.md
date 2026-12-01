@@ -19,6 +19,9 @@ python voice_assistant_gui.py
 ```
 Ovoz matnga ElevenLabs Scribe orqali (bulutda) aylantiriladi — torch shart emas. Mahalliy MMS kerak bo'lsa: `.env` da `STT_MODE=local` va `pip install torch transformers`.
 
+## Telegram orqali
+`.env` ga `TELEGRAM_BOT_TOKEN` yozing va `python telegram_bot.py` ni ishga tushiring. Botga birinchi bo'lib `/start` yuborgan odam egaga aylanadi (yoki `.env` da `TELEGRAM_OWNER_ID`). Matn yoki ovozli xabar yuboring; ovozga ovozli javob keladi. `/reset` suhbatni tozalaydi.
+
 ## Xavfsizlik
 - Yozishdan oldin har doim tasdiq so'raladi (STT ism/raqamni xato eshitishi mumkin).
 - Bazaga to'g'ridan-to'g'ri emas, EduYuz API orqali yoziladi (tekshiruvlar va markaz izolyatsiyasi saqlanadi).

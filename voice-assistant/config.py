@@ -16,6 +16,9 @@ OPENROUTER_API_KEY = env("OPENROUTER_API_KEY")
 GEMINI_API_KEY = env("GEMINI_API_KEY")
 ELEVENLABS_API_KEY = env("ELEVENLABS_API_KEY")
 
+TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN")
+TELEGRAM_OWNER_ID = env("TELEGRAM_OWNER_ID")
+
 EDUYUZ_API_URL = env("EDUYUZ_API_URL", "https://eduyuz-api.vercel.app/api/v1")
 EDUYUZ_PHONE = env("EDUYUZ_PHONE")
 EDUYUZ_PASSWORD = env("EDUYUZ_PASSWORD")
@@ -28,18 +31,19 @@ PROVIDERS = {
 
 # Funksiya chaqirishni (tools) qo'llaydigan modellar. Bepul modellarning hammasi ham qo'llamaydi.
 AI_MODELS = {
+    "Gemini: 3.8 Flash (bepul)": ("gemini", "gemini-3.8-flash"),
     "OpenRouter: GPT-4o Mini": ("openrouter", "openai/gpt-4o-mini"),
+    "OpenRouter: DeepSeek V3": ("openrouter", "deepseek/deepseek-chat-v3-0324"),
     "OpenRouter: Auto": ("openrouter", "openrouter/auto"),
-    "OpenRouter: DeepSeek Chat V3": ("openrouter", "deepseek/deepseek-chat"),
-    "OpenRouter: Llama 3.3 70B": ("openrouter", "meta-llama/llama-3.3-70b-instruct"),
 }
-# Sinovda (2026-12) ishlaganlar; Gemini OpenAI-mos manzili bu kalit bilan 404 qaytardi
+# 2026-12 sinovida ishlaganlar. Gemini 2.5 yangi kalitlarga yopilgan -> 3.8-flash.
 FALLBACK_CHAIN = [
+    ("gemini", "gemini-3.8-flash"),
     ("openrouter", "openai/gpt-4o-mini"),
-    ("openrouter", "deepseek/deepseek-chat"),
+    ("openrouter", "deepseek/deepseek-chat-v3-0324"),
+    ("gemini", "gemini-flash-latest"),
     ("openrouter", "meta-llama/llama-3.3-70b-instruct"),
     ("openrouter", "openrouter/auto"),
-    ("gemini", "gemini-2.5-flash"),
 ]
 
 ELEVEN_VOICES = {

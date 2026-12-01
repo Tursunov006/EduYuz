@@ -140,3 +140,16 @@ def test_generic_write_needs_confirm_and_blocks_auth():
     assert "error" in json.loads(ex.run("api_get", {"path": "/centers"}))
     json.loads(ex.run("api_get", {"path": "groups"}))
     assert c.calls[-1][:2] == ("GET", "/groups")
+
+
+def test_telegram_owner_lock(monkeypatch, tmp_path):
+    import telegram_bot as tb
+    sent = []
+    monkeypatch.setattr(tb, "OWNER_FILE", str(tmp_path / "owner.json"))
+    monkeypatch.setattr(tb.config, "TELEGRAM_OWNER_ID", "")
+    monkeypatch.setattr(tb, "tg", lambda m, **kw: sent.append((m, kw)) or {})
+    bot = tb.Bot()
+    bot.handle({"chat": {"id": 1}, "from": {"id": 10}, "text": "/start"})
+    assert bot.owner == 10
+    bot.handle({"chat": {"id": 2}, "from": {"id": 99}, "text": "guruhlarni o'chir"})
+    assert sent[-1][1]["json"]["text"] == "Bu bot shaxsiy."

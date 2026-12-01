@@ -59,11 +59,12 @@ class CloudSTT:
     """ElevenLabs Scribe (bulutda). torch kerak emas, o'zbek tilini qo'llaydi."""
 
     def transcribe(self, audio):
+        return self.transcribe_file(to_wav_bytes(audio), "speech.wav", "audio/wav")
+
+    def transcribe_file(self, data, name="voice.ogg", mime="audio/ogg"):
         from elevenlabs.client import ElevenLabs
         client = ElevenLabs(api_key=config.ELEVENLABS_API_KEY)
-        res = client.speech_to_text.convert(
-            file=("speech.wav", to_wav_bytes(audio), "audio/wav"),
-            model_id=config.CLOUD_STT_MODEL, language_code="uzb")
+        res = client.speech_to_text.convert(file=(name, data, mime), model_id=config.CLOUD_STT_MODEL, language_code="uzb")
         return (getattr(res, "text", "") or "").strip()
 
 
@@ -106,6 +107,12 @@ class TTS:
     def __init__(self, voice_id=None, model_id="eleven_multilingual_v2"):
         self.voice_id = voice_id or list(config.ELEVEN_VOICES.values())[0]
         self.model_id = model_id
+
+    def synthesize(self, text, output_format="mp3_44100_128"):
+        from elevenlabs.client import ElevenLabs
+        client = ElevenLabs(api_key=config.ELEVENLABS_API_KEY)
+        return b"".join(client.text_to_speech.convert(voice_id=self.voice_id, text=text, model_id=self.model_id,
+                                                      output_format=output_format))
 
     def speak(self, text):
         if not config.ELEVENLABS_API_KEY or not text.strip():
