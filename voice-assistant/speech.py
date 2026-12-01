@@ -42,7 +42,37 @@ class Recorder:
         return audio if len(audio) / config.SAMPLE_RATE >= config.MIN_SPEECH_DURATION else None
 
 
-class STT:
+def to_wav_bytes(audio):
+    """float32 [-1,1] -> 16-bit WAV baytlari."""
+    import wave
+    pcm = (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(config.SAMPLE_RATE)
+        w.writeframes(pcm)
+    return buf.getvalue()
+
+
+class CloudSTT:
+    """ElevenLabs Scribe (bulutda). torch kerak emas, o'zbek tilini qo'llaydi."""
+
+    def transcribe(self, audio):
+        from elevenlabs.client import ElevenLabs
+        client = ElevenLabs(api_key=config.ELEVENLABS_API_KEY)
+        res = client.speech_to_text.convert(
+            file=("speech.wav", to_wav_bytes(audio), "audio/wav"),
+            model_id=config.CLOUD_STT_MODEL, language_code="uzb")
+        return (getattr(res, "text", "") or "").strip()
+
+
+def make_stt():
+    """STT_MODE=cloud (standart) yoki local (Facebook MMS, torch kerak)."""
+    return LocalSTT() if config.STT_MODE == "local" else CloudSTT()
+
+
+class LocalSTT:
     def __init__(self):
         self.model = self.processor = None
 

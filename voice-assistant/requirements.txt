@@ -7,7 +7,7 @@ requests>=2.31            # EduYuz API
 python-dotenv>=1.0        # .env fayldan kalitlarni o'qish
 openai>=1.40              # OpenRouter va Gemini (OpenAI-mos API)
 elevenlabs>=1.0           # ovoz sintezi (TTS)
-torch>=2.2                # STT modeli uchun (katta: ~2 GB)
-transformers>=4.40        # Facebook MMS (STT)
 # tkinter Python bilan birga keladi (Linux'da: sudo apt install python3-tk)
 pytest>=8.0               # testlar uchun
+# Faqat STT_MODE=local uchun (Windows Smart App Control torch'ni bloklashi mumkin):
+#   pip install torch transformers

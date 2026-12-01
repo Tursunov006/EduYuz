@@ -6,7 +6,7 @@ from tkinter import scrolledtext
 import config
 from agent import Agent
 from eduyuz_api import EduYuzClient
-from speech import STT, TTS, Recorder
+from speech import TTS, Recorder, make_stt
 from tools import ToolExecutor
 
 TOOL_LABELS = {
@@ -22,7 +22,7 @@ class App:
         root.title("EduYuz — ovozli yordamchi")
         root.geometry("760x640")
         self.agent = Agent(ToolExecutor(EduYuzClient()))
-        self.stt, self.tts, self.rec = STT(), TTS(), Recorder()
+        self.stt, self.tts, self.rec = make_stt(), TTS(), Recorder()
         self.listening = False
         self.log = scrolledtext.ScrolledText(root, wrap="word", state="disabled", font=("Segoe UI", 11))
         self.log.pack(fill="both", expand=True, padx=10, pady=10)
@@ -35,8 +35,11 @@ class App:
         self.entry.bind("<Return>", lambda e: self.send_text())
         tk.Button(bar, text="Yuborish", command=self.send_text).pack(side="left")
         self.say("Tizim", "Tayyor. 🎤 bosing va masalan: \"Ali Valiyev degan o'quvchini qo'sh, ota-onasi 90 123 45 67\" deb ayting.")
-        if not (config.EDUYUZ_PHONE and config.EDUYUZ_PASSWORD):
-            self.say("Tizim", "⚠ .env faylda EDUYUZ_PHONE / EDUYUZ_PASSWORD yo'q — bazaga yozib bo'lmaydi.")
+        missing = [k for k in ("ELEVENLABS_API_KEY", "EDUYUZ_PHONE", "EDUYUZ_PASSWORD") if not getattr(config, k)]
+        if not (config.OPENROUTER_API_KEY or config.GEMINI_API_KEY):
+            missing.append("OPENROUTER_API_KEY yoki GEMINI_API_KEY")
+        if missing:
+            self.say("Tizim", "⚠ .env faylda yo'q: " + ", ".join(missing))
 
     def say(self, who, text):
         def _do():

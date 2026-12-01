@@ -17,7 +17,7 @@ copy .env.example .env        # Linux/Mac: cp .env.example .env
 ```bash
 python voice_assistant_gui.py
 ```
-Birinchi ishga tushishda STT modeli (facebook/mms-1b-all, ~4 GB) yuklab olinadi.
+Ovoz matnga ElevenLabs Scribe orqali (bulutda) aylantiriladi — torch shart emas. Mahalliy MMS kerak bo'lsa: `.env` da `STT_MODE=local` va `pip install torch transformers`.
 
 ## Xavfsizlik
 - Yozishdan oldin har doim tasdiq so'raladi (STT ism/raqamni xato eshitishi mumkin).

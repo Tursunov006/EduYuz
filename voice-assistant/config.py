@@ -48,6 +48,9 @@ ELEVEN_MODELS = ["eleven_v3", "eleven_multilingual_v2", "eleven_flash_v2_5"]
 
 ADAPTER_DIR = os.path.join(BASE_DIR, "mms_uzbek_trained_adapter")
 STT_MODEL_ID = "facebook/mms-1b-all"
+# cloud = ElevenLabs Scribe (torch shart emas); local = Facebook MMS (torch kerak)
+STT_MODE = env("STT_MODE", "cloud").lower()
+CLOUD_STT_MODEL = env("CLOUD_STT_MODEL", "scribe_v1")
 
 SAMPLE_RATE = 16000
 SILENCE_THRESHOLD = 0.015

@@ -113,3 +113,10 @@ def test_agent_tool_loop_and_fallback():
     ag = Agent(ex, models=[("a", "m1"), ("b", "m2")], client_factory=lambda p: NS(chat=clients[p]))
     assert ag.ask("Ali qo'sh").startswith("Ali")
     assert ex.pending["kind"] == "student"
+
+
+def test_wav_bytes_header():
+    import numpy as np
+    from speech import to_wav_bytes
+    b = to_wav_bytes(np.zeros(16000, dtype="float32"))
+    assert b[:4] == b"RIFF" and len(b) == 44 + 32000
