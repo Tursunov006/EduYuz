@@ -1,0 +1,87 @@
+# EduYuz: Render Blueprint (Render dashboard -> New -> Blueprint -> shu repozitoriy).
+# Maxfiy qiymatlar (sync: false) Blueprint yaratilayotganda sizdan so'raladi, kodda saqlanmaydi.
+# Batafsil: RENDER.md
+services:
+  # Backend (NestJS + Prisma). Baza Supabase'da qoladi (DATABASE_URL).
+  - type: web
+    name: eduyuz-api
+    runtime: docker
+    dockerfilePath: ./edyuz-backend/Dockerfile
+    dockerContext: ./edyuz-backend
+    region: frankfurt
+    plan: starter            # pullik: uxlab qolmaydi (Telegram botlar uchun shart)
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL          # Supabase ulanish manzili
+        sync: false
+      - key: JWT_SECRET            # yangisi ham bo'ladi (hamma qayta login qiladi)
+        sync: false
+      - key: ENCRYPTION_KEY        # ESKISI BILAN BIR XIL bo'lishi SHART, aks holda shifrlangan ma'lumot o'qilmaydi
+        sync: false
+      - key: SUPERADMIN_PASSWORD
+        sync: false
+      - key: SUPERADMIN_PHONE
+        sync: false
+      - key: CORS_ORIGINS          # masalan: https://www.eduyuz.uz,https://eduyuz.uz
+        sync: false
+      - key: WEB_APP_URL
+        value: https://www.eduyuz.uz
+      - key: TELEGRAM_WEBAPP_URL
+        value: https://www.eduyuz.uz
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: STAFF_BOT_TOKEN
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+      - key: ESKIZ_EMAIL
+        sync: false
+      - key: ESKIZ_PASSWORD
+        sync: false
+      - key: ESKIZ_FROM
+        sync: false
+      - key: CLICK_SERVICE_ID
+        sync: false
+      - key: CLICK_SECRET_KEY
+        sync: false
+      - key: ATMOS_STORE_ID
+        sync: false
+      - key: ATMOS_CONSUMER_KEY
+        sync: false
+      - key: ATMOS_CONSUMER_SECRET
+        sync: false
+      - key: ATMOS_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: INSTAGRAM_VERIFY_TOKEN
+        sync: false
+      - key: INSTAGRAM_APP_SECRET
+        sync: false
+      - key: INSTAGRAM_ACCESS_TOKEN
+        sync: false
+      - key: TELEGRAM_DEFAULT_CENTER_ID
+        sync: false
+      - key: WEBSITE_CENTER_ID
+        sync: false
+
+  # Frontend (Next.js). NEXT_PUBLIC_* qiymatlar build paytida kiradi.
+  - type: web
+    name: eduyuz-web
+    runtime: node
+    rootDir: edyuz-frontend
+    region: frankfurt
+    plan: starter
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL    # backend manzili + /api/v1 (masalan https://api.eduyuz.uz/api/v1)
+        sync: false
+      - key: NEXT_PUBLIC_TURNSTILE_SITE_KEY
+        sync: false
