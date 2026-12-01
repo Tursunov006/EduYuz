@@ -27,7 +27,7 @@ class Agent:
         for provider, model in self.models:
             try:
                 return self._factory(provider).chat.completions.create(
-                    model=model, messages=messages, tools=TOOLS, tool_choice="auto", temperature=0.2)
+                    model=model, messages=messages, tools=TOOLS, tool_choice="auto", temperature=0.2, max_tokens=800)
             except Exception as e:  # keyingi modelga o'tamiz
                 errors.append(f"{model}: {str(e)[:150]}")
         raise RuntimeError("Hech bir model javob bermadi:\n" + "\n".join(errors))
