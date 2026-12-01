@@ -153,3 +153,15 @@ def test_telegram_owner_lock(monkeypatch, tmp_path):
     assert bot.owner == 10
     bot.handle({"chat": {"id": 2}, "from": {"id": 99}, "text": "guruhlarni o'chir"})
     assert sent[-1][1]["json"]["text"] == "Bu bot shaxsiy."
+
+
+def test_debt_report():
+    import telegram_bot as tb
+
+    class C:
+        def _req(self, m, p, **k):
+            return [{"fullName": "A", "balance": -200000, "parentPhone": "+998901112233", "status": "active"},
+                    {"fullName": "B", "balance": 50000, "status": "active"},
+                    {"fullName": "C", "balance": -500000, "status": "dropped"}]
+    r = tb.debt_report(C())
+    assert "1 ta" in r and "A: 200 000" in r and "C" not in r.split("\n", 1)[1]

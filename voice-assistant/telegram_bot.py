@@ -3,6 +3,7 @@ Ishga tushirish: python telegram_bot.py   (.env da TELEGRAM_BOT_TOKEN kerak)
 
 Botni faqat egasi ishlata oladi: .env dagi TELEGRAM_OWNER_ID, u bo'lmasa
 birinchi bo'lib /start yuborgan odam egaga aylanadi (owner.json ga yoziladi)."""
+import datetime
 import json
 import os
 import time
@@ -17,6 +18,25 @@ from tools import ToolExecutor
 
 API = f"https://api.telegram.org/bot{config.TELEGRAM_BOT_TOKEN}"
 OWNER_FILE = os.path.join(config.BASE_DIR, "owner.json")
+REPORT_HOUR = int(os.environ.get("DEBT_REPORT_HOUR", "9"))  # Toshkent vaqti bo'yicha soat
+TASHKENT = datetime.timezone(datetime.timedelta(hours=5))
+
+
+def debt_report(client):
+    """Balansi manfiy (qarzdor) o'quvchilar ro'yxati, eng katta qarz birinchi."""
+    data = client._req("GET", "/students")
+    items = data if isinstance(data, list) else data.get("items", [])
+    debtors = sorted((s for s in items if (s.get("balance") or 0) < 0 and s.get("status", "active") == "active"),
+                     key=lambda s: s.get("balance") or 0)
+    if not debtors:
+        return "Bugun qarzdor o'quvchi yo'q."
+    total = sum(-(s.get("balance") or 0) for s in debtors)
+    lines = [f"Qarzdorlar: {len(debtors)} ta, jami {total:,.0f} so'm".replace(",", " ")]
+    for s in debtors[:40]:
+        lines.append(f"- {s.get('fullName')}: {-(s.get('balance') or 0):,.0f} so'm, {s.get('parentPhone') or ''}".replace(",", " "))
+    if len(debtors) > 40:
+        lines.append(f"... va yana {len(debtors) - 40} ta")
+    return "\n".join(lines)
 
 
 def tg(method, **kw):
@@ -66,7 +86,10 @@ class Bot:
             tg("sendMessage", json={"chat_id": chat_id, "text": "Bu bot shaxsiy."})
             return
         if text.startswith("/start"):
-            tg("sendMessage", json={"chat_id": chat_id, "text": "Tayyor. Masalan: \"Nechta guruh bor?\" yoki ovozli xabar yuboring."})
+            tg("sendMessage", json={"chat_id": chat_id, "text": "Tayyor. Masalan: \"Nechta guruh bor?\" yoki ovozli xabar yuboring.\n/qarz - qarzdorlar ro'yxati (har kuni soat 9 da avtomatik keladi)\n/reset - suhbatni tozalash"})
+            return
+        if text.startswith("/qarz"):
+            tg("sendMessage", json={"chat_id": chat_id, "text": debt_report(self.client)})
             return
         if text.startswith("/reset"):
             self.agents.pop(chat_id, None)
@@ -95,7 +118,15 @@ class Bot:
         me = tg("getMe")
         print(f"@{me['username']} ishga tushdi. Ega: {self.owner or 'hali yoq - botga /start yuboring'}")
         offset = None
+        last_report = None
         while True:
+            now = datetime.datetime.now(TASHKENT)
+            if self.owner and now.hour == REPORT_HOUR and last_report != now.date():
+                last_report = now.date()
+                try:
+                    tg("sendMessage", json={"chat_id": self.owner, "text": "Kunlik hisobot\n" + debt_report(self.client)})
+                except Exception as e:
+                    print("Hisobot xatosi:", e)
             try:
                 updates = tg("getUpdates", json={"timeout": 50, "offset": offset})
             except Exception as e:
