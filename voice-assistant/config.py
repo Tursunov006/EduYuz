@@ -28,16 +28,18 @@ PROVIDERS = {
 
 # Funksiya chaqirishni (tools) qo'llaydigan modellar. Bepul modellarning hammasi ham qo'llamaydi.
 AI_MODELS = {
-    "OpenRouter: Auto": ("openrouter", "openrouter/auto"),
     "OpenRouter: GPT-4o Mini": ("openrouter", "openai/gpt-4o-mini"),
+    "OpenRouter: Auto": ("openrouter", "openrouter/auto"),
     "OpenRouter: DeepSeek Chat V3": ("openrouter", "deepseek/deepseek-chat"),
-    "OpenRouter: Llama 3.3 70B (bepul)": ("openrouter", "meta-llama/llama-3.3-70b-instruct:free"),
-    "Gemini: 2.0 Flash": ("gemini", "gemini-2.0-flash"),
+    "OpenRouter: Llama 3.3 70B": ("openrouter", "meta-llama/llama-3.3-70b-instruct"),
 }
+# Sinovda (2026-12) ishlaganlar; Gemini OpenAI-mos manzili bu kalit bilan 404 qaytardi
 FALLBACK_CHAIN = [
     ("openrouter", "openai/gpt-4o-mini"),
-    ("gemini", "gemini-2.0-flash"),
-    ("openrouter", "meta-llama/llama-3.3-70b-instruct:free"),
+    ("openrouter", "deepseek/deepseek-chat"),
+    ("openrouter", "meta-llama/llama-3.3-70b-instruct"),
+    ("openrouter", "openrouter/auto"),
+    ("gemini", "gemini-2.5-flash"),
 ]
 
 ELEVEN_VOICES = {
