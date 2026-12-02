@@ -87,7 +87,7 @@ export default function DashboardPage() {
 
   const income = useMemo(() => payments.filter((p) => Number(p.amount) > 0), [payments]);
   const debtors = useMemo(
-    () => students.filter((s) => Number(s.balance) < 0).sort((a, b) => Number(a.balance) - Number(b.balance)),
+    () => students.filter((s) => s.status !== 'inactive' && Number(s.balance) < 0).sort((a, b) => Number(a.balance) - Number(b.balance)),
     [students],
   );
   const activeStudents = students.filter((s) => s.status !== 'inactive');
