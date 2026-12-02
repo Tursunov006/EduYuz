@@ -171,7 +171,8 @@ export default function UnifiedFinancePage() {
   const totalExpense = expenses.reduce((acc, e) => acc + Math.abs(Number(e.amount || 0)), 0);
   const netProfit = totalIncome - totalExpense;
 
-  const debtors = students.filter((s) => Number(s.balance || 0) < 0);
+  // Arxivdagi (kursni tugatgan) o'quvchilar qarzdorlar ro'yxatiga va jami qarzdorlikka kirmaydi
+  const debtors = students.filter((s) => s.status !== 'inactive' && Number(s.balance || 0) < 0);
   const totalDebt = debtors.reduce((acc, s) => acc + Math.abs(Number(s.balance || 0)), 0);
 
   // 2. Filtrlangan to'lovlar (Kassa tab'i)
