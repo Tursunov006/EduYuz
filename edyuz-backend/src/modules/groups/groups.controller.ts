@@ -59,6 +59,13 @@ export class GroupsController {
     );
   }
 
+  // Guruh ota-onalariga yuborilgan xabarlar tarixi
+  @Get(':id/notifications')
+  async notifications(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    await this.access.group(user, id);
+    return this.groupsService.listNotifications(id);
+  }
+
   @Get(':id')
   async findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     await this.access.group(user, id);

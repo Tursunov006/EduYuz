@@ -7,7 +7,7 @@ import axios from 'axios';
 import '@/lib/api'; // axios uchun API manzili va token sozlamalari
 import { 
   BookOpen, Plus, Calendar, Clock, User, Users, 
-  Search, ArrowRight, X, GraduationCap, DollarSign, Pencil, Archive, Trash2, ChevronDown, Send
+  Search, ArrowRight, X, GraduationCap, DollarSign, Pencil, Archive, Trash2, ChevronDown, Send, History
 } from 'lucide-react';
 import ZoomControl from '@/components/ZoomControl';
 
@@ -254,6 +254,20 @@ export default function GroupsPage() {
       alert(Array.isArray(msg) ? msg.join(', ') : msg);
     } finally {
       setNotifyingId(null);
+    }
+  };
+
+  // Ota-onalarga yuborilgan xabarlar tarixi
+  const [historyGroup, setHistoryGroup] = useState<Group | null>(null);
+  const [historyRows, setHistoryRows] = useState<any[] | null>(null);
+  const openHistory = async (g: Group) => {
+    setHistoryGroup(g);
+    setHistoryRows(null);
+    try {
+      const res = await axios.get(`/groups/${g.id}/notifications`, { headers: getHeaders() });
+      setHistoryRows(Array.isArray(res.data) ? res.data : []);
+    } catch {
+      setHistoryRows([]);
     }
   };
 
@@ -866,6 +880,15 @@ export default function GroupsPage() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => openHistory(group)}
+                    title="Ota-onalarga yuborilgan xabarlar tarixi"
+                    aria-label="Xabarlar tarixi"
+                    className="w-10 h-10 inline-flex items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:text-sky-600 hover:border-sky-300 hover:bg-sky-50 transition"
+                  >
+                    <History size={15} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => openEditModal(group)}
                     title="Guruhni tahrirlash"
                     aria-label="Guruhni tahrirlash"
@@ -1184,6 +1207,46 @@ export default function GroupsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {historyGroup && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" onClick={() => setHistoryGroup(null)}>
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg max-h-[80vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="px-5 py-4 border-b border-slate-200">
+              <h3 className="text-base font-bold text-slate-900">Xabarlar tarixi — {historyGroup.name}</h3>
+              <p className="text-xs text-slate-500 mt-0.5">«Dars boshlanyapti» xabari kimga va qachon ketgani</p>
+            </div>
+            <div className="overflow-y-auto px-5 py-3 flex-1">
+              {historyRows === null ? (
+                <p className="text-sm text-slate-500 py-6 text-center">Yuklanmoqda…</p>
+              ) : historyRows.length === 0 ? (
+                <p className="text-sm text-slate-500 py-6 text-center">Hali xabar yuborilmagan</p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {historyRows.map((r) => (
+                    <li key={r.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+                      <div className="min-w-0">
+                        <p className="font-medium text-slate-800 truncate">{r.studentName}</p>
+                        <p className="text-xs text-slate-500">
+                          {new Date(r.createdAt).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                          {' · '}{r.source === 'auto' ? 'avtomatik' : 'qo‘lda'}
+                        </p>
+                      </div>
+                      <span className={`shrink-0 inline-flex items-center h-6 px-2.5 rounded-full text-xs font-medium ${
+                        r.status === 'sent' ? 'bg-emerald-50 text-emerald-600' : r.status === 'failed' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'
+                      }`}>
+                        {r.status === 'sent' ? 'Yetib bordi' : r.status === 'failed' ? 'Xato' : 'Telegram’ga ulanmagan'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="px-5 py-3 border-t border-slate-200 flex justify-end">
+              <button type="button" onClick={() => setHistoryGroup(null)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">Yopish</button>
+            </div>
           </div>
         </div>
       )}
