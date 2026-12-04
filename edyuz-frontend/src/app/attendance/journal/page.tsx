@@ -9,7 +9,7 @@ import { exportToExcel } from '@/lib/excelExport';
 type Status = 'present' | 'absent' | 'late';
 
 interface Journal {
-  month: string;
+  months: string[];
   group: { id: string; name: string; days: any };
   students: { id: string; fullName: string }[];
   records: { studentId: string; date: string; status: Status; reason?: string | null }[];
@@ -58,7 +58,9 @@ const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avg
 export default function AttendanceJournalPage() {
   const [groups, setGroups] = useState<any[]>([]);
   const [groupId, setGroupId] = useState('');
-  const [month, setMonth] = useState(currentMonth);
+  // Oylar oralig'i: "dan" va "gacha" (guruh tanlanganda — guruh ochilgan oydan shu oygacha)
+  const [fromMonth, setFromMonth] = useState(currentMonth);
+  const [toMonth, setToMonth] = useState(currentMonth);
   const [data, setData] = useState<Journal | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -77,11 +79,32 @@ export default function AttendanceJournalPage() {
 
   useEffect(() => {
     if (!groupId) return;
+    const g = groups.find((x) => x.id === groupId);
+    const start = g?.createdAt ? String(g.createdAt).slice(0, 7) : currentMonth();
+    setFromMonth(start < currentMonth() ? start : currentMonth());
+    setToMonth(currentMonth());
+  }, [groupId, groups]);
+
+  useEffect(() => {
+    if (!groupId) return;
+    const months: string[] = [];
+    for (let m = fromMonth; m <= toMonth && months.length < 24; m = shiftMonth(m, 1)) months.push(m);
+    if (months.length === 0) return;
     let cancelled = false;
     setLoading(true);
     setError('');
-    apiFetch(`/attendance/group/${groupId}/journal?month=${month}`)
-      .then((d) => !cancelled && setData(d))
+    Promise.all(months.map((m) => apiFetch(`/attendance/group/${groupId}/journal?month=${m}`)))
+      .then((list: any[]) => {
+        if (cancelled) return;
+        const students = new Map<string, { id: string; fullName: string }>();
+        list.forEach((d) => (d?.students || []).forEach((s: any) => students.set(s.id, s)));
+        setData({
+          months,
+          group: list[list.length - 1].group,
+          students: [...students.values()],
+          records: list.flatMap((d) => d?.records || []),
+        });
+      })
       .catch((e: any) => {
         if (cancelled) return;
         setData(null);
@@ -91,12 +114,11 @@ export default function AttendanceJournalPage() {
     return () => {
       cancelled = true;
     };
-  }, [groupId, month]);
+  }, [groupId, fromMonth, toMonth]);
 
   // Ustunlar: guruhning dars kunlari + davomat qo'yilgan boshqa kunlar
   const columns = useMemo(() => {
-    if (!data) return [] as { date: string; day: number; dow: string }[];
-    const [y, mo] = data.month.split('-').map(Number);
+    if (!data) return [] as { date: string; day: number; dow: string; month: string }[];
     const lessonDays = parseDays(data.group.days);
     const marked = new Set(data.records.map((r) => r.date));
     // Guruh ochilishidan oldingi kunlar ko'rsatilmaydi (davomat belgilangan kun bo'lsa — ko'rsatiladi)
@@ -107,12 +129,15 @@ export default function AttendanceJournalPage() {
           return `${c.getFullYear()}-${String(c.getMonth() + 1).padStart(2, '0')}-${String(c.getDate()).padStart(2, '0')}`;
         })()
       : '';
-    const total = new Date(y, mo, 0).getDate();
     const cols = [];
-    for (let d = 1; d <= total; d++) {
-      const date = `${data.month}-${String(d).padStart(2, '0')}`;
-      const dow = DOW[new Date(y, mo - 1, d).getDay()];
-      if (marked.has(date) || (lessonDays.has(dow) && (!startDate || date >= startDate))) cols.push({ date, day: d, dow });
+    for (const month of data.months) {
+      const [y, mo] = month.split('-').map(Number);
+      const total = new Date(y, mo, 0).getDate();
+      for (let d = 1; d <= total; d++) {
+        const date = `${month}-${String(d).padStart(2, '0')}`;
+        const dow = DOW[new Date(y, mo - 1, d).getDay()];
+        if (marked.has(date) || (lessonDays.has(dow) && (!startDate || date >= startDate))) cols.push({ date, day: d, dow, month });
+      }
     }
     return cols;
   }, [data, groups]);
@@ -146,18 +171,28 @@ export default function AttendanceJournalPage() {
     [data, columns, byKey],
   );
 
-  const [y, mo] = month.split('-').map(Number);
-  const monthLabel = `${MONTHS[mo - 1]} ${y}`;
+  const labelOf = (m: string) => {
+    const [y, mo] = m.split('-').map(Number);
+    return `${MONTHS[mo - 1]} ${y}`;
+  };
+  const monthLabel = fromMonth === toMonth ? labelOf(fromMonth) : `${labelOf(fromMonth)} – ${labelOf(toMonth)}`;
+  // Sarlavhadagi oy guruhlari (har oy ustida nomi)
+  const monthSpans = columns.reduce<{ month: string; count: number }[]>((acc, c) => {
+    const last = acc[acc.length - 1];
+    if (last && last.month === c.month) last.count++;
+    else acc.push({ month: c.month, count: 1 });
+    return acc;
+  }, []);
   const today = new Date().toISOString().slice(0, 10);
 
   function exportExcel() {
     if (!data) return;
     exportToExcel(
-      `Davomat_jurnali_${data.group.name}_${data.month}`,
+      `Davomat_jurnali_${data.group.name}_${fromMonth}_${toMonth}`,
       [
         { header: 'O‘quvchi', key: 'fullName', width: 200 },
         ...columns.map((c) => ({
-          header: `${c.day} ${c.dow}`,
+          header: `${c.date.slice(8)}.${c.month.slice(5)} ${c.dow}`,
           key: c.date,
           width: 48,
           align: 'center' as const,
@@ -184,7 +219,7 @@ export default function AttendanceJournalPage() {
             <ArrowLeft className="w-3.5 h-3.5" /> Davomat belgilash
           </Link>
           <h1 className="mt-1 text-2xl sm:text-[26px] font-bold text-slate-900 leading-tight">Davomat jurnali</h1>
-          <p className="text-sm text-slate-500 mt-1">Guruhning oylik davomati: o‘quvchilar × dars kunlari</p>
+          <p className="text-sm text-slate-500 mt-1">Tanlangan oylar oralig‘idagi davomat: o‘quvchilar × dars kunlari</p>
         </div>
         <button
           onClick={exportExcel}
@@ -208,15 +243,22 @@ export default function AttendanceJournalPage() {
             </option>
           ))}
         </select>
-        <div className="flex items-center gap-1 h-10 rounded-xl bg-white border border-slate-200 px-1 w-full lg:w-auto">
-          <button onClick={() => setMonth((m) => shiftMonth(m, -1))} title="Oldingi oy" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <span className="flex-1 lg:w-36 text-center text-sm font-semibold text-slate-800">{monthLabel}</span>
-          <button onClick={() => setMonth((m) => shiftMonth(m, 1))} title="Keyingi oy" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+        {[
+          { label: 'dan', value: fromMonth, set: (v: string) => setFromMonth(v > toMonth ? toMonth : v) },
+          { label: 'gacha', value: toMonth, set: (v: string) => setToMonth(v < fromMonth ? fromMonth : v) },
+        ].map((p) => (
+          <div key={p.label} className="flex items-center gap-1 h-10 rounded-xl bg-white border border-slate-200 px-1 w-full lg:w-auto">
+            <button onClick={() => p.set(shiftMonth(p.value, -1))} title="Oldingi oy" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="flex-1 lg:w-40 text-center text-sm font-semibold text-slate-800">
+              {labelOf(p.value)} <span className="font-normal text-slate-400">{p.label}</span>
+            </span>
+            <button onClick={() => p.set(shiftMonth(p.value, 1))} title="Keyingi oy" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        ))}
         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 lg:ml-auto">
           {(Object.keys(MARK) as Status[]).map((k) => (
             <span key={k} className="inline-flex items-center gap-1.5">
@@ -235,11 +277,22 @@ export default function AttendanceJournalPage() {
         ) : !data || data.students.length === 0 ? (
           <div className="p-12 text-center text-sm text-slate-500">Bu guruhda o‘quvchilar yo‘q</div>
         ) : columns.length === 0 ? (
-          <div className="p-12 text-center text-sm text-slate-500">Bu oyda dars kunlari yo‘q (guruh hali ochilmagan bo‘lishi mumkin)</div>
+          <div className="p-12 text-center text-sm text-slate-500">Bu oraliqda dars kunlari yo‘q (guruh hali ochilmagan bo‘lishi mumkin)</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm border-collapse">
               <thead>
+                {monthSpans.length > 1 && (
+                  <tr className="bg-slate-50 text-slate-600">
+                    <th className="sticky left-0 z-10 bg-slate-50" />
+                    {monthSpans.map((m) => (
+                      <th key={m.month} colSpan={m.count} className="px-2 pt-2 text-center text-xs font-bold border-l border-slate-200">
+                        {labelOf(m.month)}
+                      </th>
+                    ))}
+                    <th colSpan={4} className="border-l border-slate-200" />
+                  </tr>
+                )}
                 <tr className="bg-slate-50 text-slate-500">
                   <th className="sticky left-0 z-10 bg-slate-50 text-left font-semibold text-xs px-4 py-2.5 min-w-[200px] border-b border-slate-200">
                     O‘quvchi
