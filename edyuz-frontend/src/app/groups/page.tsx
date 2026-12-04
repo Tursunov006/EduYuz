@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { numVal } from '@/lib/format';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import axios from 'axios';
 import '@/lib/api'; // axios uchun API manzili va token sozlamalari
 import { 
@@ -96,7 +97,9 @@ export default function GroupsPage() {
   const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
   const [courseListOpen, setCourseListOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeTab, setActiveTab] = useState<'cards' | 'timetable'>('cards');
+  // Yon menyudagi "Dars jadvali" (/schedule) shu sahifani jadval ko'rinishida ochadi
+  const pathname = usePathname();
+  const [activeTab, setActiveTab] = useState<'cards' | 'timetable'>(pathname === '/schedule' ? 'timetable' : 'cards');
   // Tahrirlanayotgan guruh (null bo'lsa, yangi guruh ochiladi)
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   // Dars jadvali: tanlangan hafta kuni
