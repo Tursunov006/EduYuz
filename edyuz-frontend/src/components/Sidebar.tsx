@@ -15,6 +15,7 @@ const ACADEMIC_PATHS = ['/lms', '/certificates', '/announcements'];
 const items = [
   { name: 'Boshqaruv paneli', href: '/' },
   { name: 'Lidlar', href: '/leads' },
+  { name: 'Dars jadvali', href: '/schedule' },
   { name: 'O‘quvchilar', href: '/students' },
   { name: 'Guruhlar va jadval', href: '/groups' },
   { name: 'O‘qituvchilar', href: '/teachers' },
