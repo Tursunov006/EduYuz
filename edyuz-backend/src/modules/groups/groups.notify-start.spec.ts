@@ -3,7 +3,8 @@ import { GroupsService } from './groups.service';
 describe('GroupsService.notifyLessonStart', () => {
   const mk = (students: any[]) => {
     const prisma: any = {
-      group: { findUnique: jest.fn().mockResolvedValue({ id: 'g1', name: 'IT <01>', startTime: '18:00', students: students.map((student) => ({ student })) }) },
+      notificationLog: { createMany: jest.fn().mockResolvedValue({}) },
+      group: { findUnique: jest.fn().mockResolvedValue({ id: 'g1', centerId: 'c1', name: 'IT <01>', startTime: '18:00', students: students.map((student) => ({ student })) }) },
     };
     const telegram: any = { sendMessage: jest.fn().mockResolvedValue(true) };
     return { svc: new GroupsService(prisma, telegram), telegram };
@@ -31,5 +32,24 @@ describe('GroupsService.notifyLessonStart', () => {
     telegram.sendMessage.mockResolvedValue(false);
     const r = await svc.notifyLessonStart('g1');
     expect(r).toMatchObject({ sent: 0, failed: 1 });
+  });
+});
+
+describe('notifyLessonStart tarixi', () => {
+  it("har o'quvchi uchun holatni yozadi", async () => {
+    const createMany = jest.fn().mockResolvedValue({});
+    const prisma: any = {
+      notificationLog: { createMany },
+      group: { findUnique: jest.fn().mockResolvedValue({ id: 'g1', centerId: 'c1', name: 'IT', startTime: '18:00', students: [
+        { student: { id: 'a', fullName: 'Ali', status: 'active', parentChatId: BigInt(1) } },
+        { student: { id: 'b', fullName: 'Vali', status: 'active', parentChatId: null } },
+      ] }) },
+    };
+    const svc = new GroupsService(prisma, { sendMessage: jest.fn().mockResolvedValue(true) } as any);
+    await svc.notifyLessonStart('g1', 'auto');
+    expect(createMany.mock.calls[0][0].data).toEqual([
+      { studentId: 'a', studentName: 'Ali', status: 'sent', centerId: 'c1', groupId: 'g1', kind: 'lesson_start', source: 'auto' },
+      { studentId: 'b', studentName: 'Vali', status: 'no_telegram', centerId: 'c1', groupId: 'g1', kind: 'lesson_start', source: 'auto' },
+    ]);
   });
 });

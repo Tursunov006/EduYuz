@@ -16,6 +16,7 @@ import { AddStudentToGroupDto } from './dto/add-student.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AccessService, AuthUser } from '../../common/access/access.service';
+import { Public } from '../../common/decorators/public.decorator';
 
 @Controller('groups')
 export class GroupsController {
@@ -23,6 +24,14 @@ export class GroupsController {
     private readonly groupsService: GroupsService,
     private readonly access: AccessService,
   ) {}
+
+  // Supabase cron har 5 daqiqada chaqiradi. Ochiq, lekin zararsiz: faqat vaqti kelgan
+  // guruhlarga kuniga bir marta yuboradi, takroriy chaqiruv hech narsa qilmaydi.
+  @Public()
+  @Post('cron/lesson-start')
+  cronLessonStart() {
+    return this.groupsService.autoNotifyLessonStarts();
+  }
 
   @Roles(RoleType.admin)
   @Post()
@@ -48,6 +57,13 @@ export class GroupsController {
       teacherId,
       archived === 'true',
     );
+  }
+
+  // Guruh ota-onalariga yuborilgan xabarlar tarixi
+  @Get(':id/notifications')
+  async notifications(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    await this.access.group(user, id);
+    return this.groupsService.listNotifications(id);
   }
 
   @Get(':id')

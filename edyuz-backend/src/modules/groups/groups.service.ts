@@ -108,7 +108,7 @@ export class GroupsService {
 
   // "Dars boshlanyapti" xabari: guruhdagi faol o'quvchilarning Telegram botga ulangan ota-onalariga yuboriladi.
   // Telegramga ulanmaganlarga hech narsa ketmaydi (ular natijada alohida sanaladi).
-  async notifyLessonStart(groupId: string) {
+  async notifyLessonStart(groupId: string, source: 'auto' | 'manual' = 'manual') {
     const group = await this.prisma.group.findUnique({
       where: { id: groupId },
       include: { students: { include: { student: true } } },
@@ -122,9 +122,11 @@ export class GroupsService {
     let noTelegram = 0;
     const seen = new Set<string>();
 
+    const logs: { studentId: string; studentName: string; status: string }[] = [];
     for (const st of active) {
       if (!st.parentChatId) {
         noTelegram++;
+        logs.push({ studentId: st.id, studentName: st.fullName, status: 'no_telegram' });
         continue;
       }
       const text =
@@ -137,6 +139,14 @@ export class GroupsService {
       const ok = await this.telegram.sendMessage(st.parentChatId, text).catch(() => false);
       if (ok) sent++;
       else failed++;
+      logs.push({ studentId: st.id, studentName: st.fullName, status: ok ? 'sent' : 'failed' });
+    }
+    if (logs.length) {
+      await this.prisma.notificationLog
+        .createMany({
+          data: logs.map((l) => ({ ...l, centerId: group.centerId, groupId: group.id, kind: 'lesson_start', source })),
+        })
+        .catch(() => undefined); // tarix yozilmasa ham xabar yuborilgan bo'ladi
     }
 
     return {
@@ -151,6 +161,50 @@ export class GroupsService {
             ? "Guruhda faol o'quvchi yo'q"
             : "Xabar yuborilmadi: ota-onalar Telegram botga ulanmagan",
     };
+  }
+
+  // Avtomatik "Dars boshlanyapti": har 5 daqiqada (Supabase cron) chaqiriladi.
+  // Bugun dars kuni bo'lgan va boshlanish vaqti endigina kelgan (0–15 daqiqa) guruhlarga bir marta yuboradi.
+  async autoNotifyLessonStarts(now: Date = new Date()) {
+    const tk = new Date(now.getTime() + 5 * 60 * 60 * 1000); // Toshkent = UTC+5
+    const today = tk.toISOString().slice(0, 10);
+    const dayKey = ['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan'][tk.getUTCDay()];
+    const nowMin = tk.getUTCHours() * 60 + tk.getUTCMinutes();
+
+    const groups = await this.prisma.group.findMany({
+      where: { archivedAt: null },
+      select: { id: true, days: true, startTime: true, lastStartNotifiedOn: true },
+    });
+    const due = groups.filter((g) => {
+      const days = Array.isArray(g.days) ? (g.days as string[]) : String(g.days || '').split(/[-,\s]+/);
+      if (!days.includes(dayKey) || g.lastStartNotifiedOn === today) return false;
+      const m = /^(\d{1,2}):(\d{2})$/.exec(g.startTime || '');
+      if (!m) return false;
+      const diff = nowMin - (Number(m[1]) * 60 + Number(m[2]));
+      return diff >= 0 && diff < 15;
+    });
+
+    const results: { groupId: string; sent: number }[] = [];
+    for (const g of due) {
+      // Bir vaqtda ikki chaqiruv bo'lsa ham faqat bittasi yuboradi
+      const claimed = await this.prisma.group.updateMany({
+        where: { id: g.id, OR: [{ lastStartNotifiedOn: null }, { lastStartNotifiedOn: { not: today } }] },
+        data: { lastStartNotifiedOn: today },
+      });
+      if (claimed.count !== 1) continue;
+      const r = await this.notifyLessonStart(g.id, 'auto').catch(() => ({ sent: 0 }));
+      results.push({ groupId: g.id, sent: r.sent });
+    }
+    return { checked: groups.length, notified: results.length, results };
+  }
+
+  // Guruh bo'yicha oxirgi xabarlar tarixi (yangilari birinchi)
+  listNotifications(groupId: string) {
+    return this.prisma.notificationLog.findMany({
+      where: { groupId },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
   }
 
   async findOne(id: string) {

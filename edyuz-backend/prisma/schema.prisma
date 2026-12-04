@@ -130,6 +130,8 @@ model Group {
   archivedAt DateTime? @map("archived_at")
   // Dars o'tadigan xona (masalan: "Cambridge xonasi"); dars jadvalida xonalar bo'yicha ustunlar chiqadi
   room      String?  @db.VarChar(60)
+  // "Dars boshlanyapti" avtomatik xabari shu sanada (YYYY-MM-DD, Toshkent) yuborilgan — qayta yuborilmasin
+  lastStartNotifiedOn String? @map("last_start_notified_on") @db.VarChar(10)
 
   center      Center         @relation(fields: [centerId], references: [id], onDelete: Cascade)
   course      Course         @relation(fields: [courseId], references: [id], onDelete: Restrict)
@@ -461,4 +463,21 @@ model Announcement {
 
   @@index([centerId])
   @@map("announcements")
+}
+
+// Ota-onalarga yuborilgan xabarlar tarixi (dars boshlanishi, qarzdorlik) — kim, qachon, yetib bordimi
+model NotificationLog {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  centerId  String   @map("center_id") @db.VarChar(36)
+  groupId   String?  @map("group_id") @db.VarChar(36)
+  studentId String?  @map("student_id") @db.VarChar(36)
+  studentName String @map("student_name") @db.VarChar(100)
+  kind      String   @db.VarChar(20) // lesson_start | debt
+  source    String   @db.VarChar(10) // auto | manual
+  status    String   @db.VarChar(15) // sent | failed | no_telegram
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([groupId, createdAt])
+  @@index([centerId, createdAt])
+  @@map("notification_logs")
 }
