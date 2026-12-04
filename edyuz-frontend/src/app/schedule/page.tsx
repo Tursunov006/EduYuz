@@ -221,101 +221,112 @@ export default function SchedulePage() {
   );
 }
 
-const WEEK_FULL = ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba', 'Yakshanba'];
-const BLOCK_TONES = [
-  'bg-indigo-50 border-indigo-400 text-indigo-900',
-  'bg-emerald-50 border-emerald-400 text-emerald-900',
-  'bg-rose-50 border-rose-400 text-rose-900',
-  'bg-amber-50 border-amber-400 text-amber-900',
-  'bg-sky-50 border-sky-400 text-sky-900',
-  'bg-violet-50 border-violet-400 text-violet-900',
+const CARD_TONES = [
+  { card: 'bg-emerald-50 border-emerald-400 dark:bg-emerald-500/10', time: 'text-emerald-600' },
+  { card: 'bg-violet-50 border-violet-400 dark:bg-violet-500/10', time: 'text-violet-600' },
+  { card: 'bg-amber-50 border-amber-400 dark:bg-amber-500/10', time: 'text-amber-600' },
+  { card: 'bg-sky-50 border-sky-400 dark:bg-sky-500/10', time: 'text-sky-600' },
+  { card: 'bg-rose-50 border-rose-400 dark:bg-rose-500/10', time: 'text-rose-600' },
+  { card: 'bg-indigo-50 border-indigo-400 dark:bg-indigo-500/10', time: 'text-indigo-600' },
 ];
-const HOUR = 52;
+const shortName = (n?: string) => {
+  const p = String(n || '').trim().split(/\s+/);
+  return p.length > 1 ? `${p[0]} ${p[1][0]}.` : p[0] || '';
+};
 
-// Haftalik jadval: 7 kun ustunlari, vaqt bo'yicha ixcham bloklar
+// Haftalik jadval: KPI kartalar + 7 kun ustunida dars kartochkalari (Figma)
 function WeekView({ groups, now }: { groups: Group[]; now: Date }) {
-  const toneOf = new Map(groups.map((g, i) => [g.id, BLOCK_TONES[i % BLOCK_TONES.length]]));
-  const mins = groups.flatMap((g) => [toMin(g.startTime), toMin(g.endTime)]).filter((m) => m > 0);
-  const startH = mins.length ? Math.max(0, Math.floor(Math.min(...mins) / 60)) : 8;
-  const endH = mins.length ? Math.min(24, Math.ceil(Math.max(...mins) / 60)) : 18;
-  const hours = Array.from({ length: Math.max(1, endH - startH) }, (_, i) => startH + i);
-  const todayKey = JS_DAY[now.getDay()];
-  const monday = new Date(now);
-  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  const [shift, setShift] = useState(0);
+  const toneOf = new Map(groups.map((g, i) => [g.id, CARD_TONES[i % CARD_TONES.length]]));
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) + shift * 7);
+  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+  const todayStr = now.toDateString();
   const nowMin = now.getHours() * 60 + now.getMinutes();
 
-  if (groups.length === 0)
-    return <div className="rounded-[28px] bg-white p-10 text-center text-stone-500 dark:bg-slate-900">Guruhlar yo'q</div>;
+  const days = WEEK_KEYS.map((k, i) => {
+    const date = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    const list = groups.filter((g) => parseDays(g.days).includes(k)).sort((a, b) => toMin(a.startTime) - toMin(b.startTime));
+    return { k, date, list, isToday: date.toDateString() === todayStr };
+  });
+  const active = groups.filter((g) => parseDays(g.days).length > 0);
+  const lessons = days.reduce((s, d) => s + d.list.length, 0);
+  const teachers = new Set(active.map((g) => g.teacher?.id).filter(Boolean)).size;
+  const starts = active.map((g) => g.startTime).filter(Boolean).sort();
+  const ends = active.map((g) => g.endTime).filter(Boolean).sort();
+  const fmtD = (d: Date) => `${d.getDate()}-${MONTHS[d.getMonth()]}`;
+
+  const kpis = [
+    { dot: 'bg-rose-500', v: String(lessons), l: 'Haftalik darslar' },
+    { dot: 'bg-indigo-500', v: String(active.length), l: 'Faol guruhlar' },
+    { dot: 'bg-emerald-500', v: String(teachers), l: "O'qituvchi" },
+    { dot: 'bg-amber-500', v: starts.length ? `${starts[0]}–${ends[ends.length - 1]}` : '—', l: 'Ish vaqti' },
+  ];
 
   return (
-    <div className="overflow-x-auto rounded-[28px] bg-white p-4 dark:bg-slate-900 sm:p-6">
-      <div className="grid min-w-[820px]" style={{ gridTemplateColumns: '52px repeat(7, minmax(0, 1fr))' }}>
-        <div />
-        {WEEK_KEYS.map((k, i) => {
-          const d = new Date(monday);
-          d.setDate(monday.getDate() + i);
-          const isToday = k === todayKey;
-          return (
-            <div key={k} className="pb-3 text-center">
-              <p className={`text-[11px] font-semibold uppercase tracking-wider ${isToday ? 'text-rose-500' : 'text-stone-400'}`}>{WEEK_FULL[i].slice(0, 3)}</p>
-              <p className={`mx-auto mt-1 flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${isToday ? 'bg-rose-500 text-white' : 'text-stone-800 dark:text-white'}`}>{d.getDate()}</p>
-            </div>
-          );
-        })}
-
-        <div className="relative" style={{ height: hours.length * HOUR }}>
-          {hours.map((h, i) => (
-            <span key={h} className="absolute right-2 -translate-y-1/2 text-[11px] text-stone-400" style={{ top: i * HOUR }}>
-              {String(h).padStart(2, '0')}:00
-            </span>
-          ))}
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-stone-700 dark:text-stone-300">{fmtD(monday)} – {fmtD(sunday)}</p>
         </div>
-        {WEEK_KEYS.map((k) => {
-          const dayGroups = groups
-            .filter((g) => parseDays(g.days).includes(k))
-            .sort((a, b) => toMin(a.startTime) - toMin(b.startTime));
-          // Ustma-ust tushgan darslar yonma-yon chiqadi
-          const lanes: number[] = [];
-          const placed = dayGroups.map((g) => {
-            const s = toMin(g.startTime);
-            let lane = lanes.findIndex((end) => end <= s);
-            if (lane === -1) lane = lanes.length;
-            lanes[lane] = toMin(g.endTime);
-            return { g, lane };
-          });
-          const laneCount = Math.max(1, lanes.length);
-          const isToday = k === todayKey;
-          return (
-            <div key={k} className={`relative border-l border-stone-100 dark:border-slate-800 ${isToday ? 'bg-rose-50/40 dark:bg-rose-500/5' : ''}`} style={{ height: hours.length * HOUR }}>
-              {hours.map((h, i) => (
-                <div key={h} className="absolute inset-x-0 border-t border-dashed border-stone-100 dark:border-slate-800" style={{ top: i * HOUR }} />
-              ))}
-              {isToday && nowMin >= startH * 60 && nowMin <= endH * 60 && (
-                <div className="absolute inset-x-0 z-10 h-0.5 bg-rose-500" style={{ top: ((nowMin - startH * 60) / 60) * HOUR }}>
-                  <span className="absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full bg-rose-500" />
-                </div>
-              )}
-              {placed.map(({ g, lane }) => {
-                const top = ((toMin(g.startTime) - startH * 60) / 60) * HOUR;
-                const height = Math.max(26, ((toMin(g.endTime) - toMin(g.startTime)) / 60) * HOUR - 4);
-                return (
-                  <Link
-                    key={g.id}
-                    href={`/groups/${g.id}`}
-                    title={`${g.name} · ${g.startTime}–${g.endTime}`}
-                    className={`absolute overflow-hidden rounded-xl border-l-[3px] px-2 py-1.5 transition hover:shadow-md ${toneOf.get(g.id)}`}
-                    style={{ top: top + 2, height, left: `calc(${(lane / laneCount) * 100}% + 3px)`, width: `calc(${100 / laneCount}% - 6px)` }}
-                  >
-                    <p className="truncate text-xs font-semibold">{g.name}</p>
-                    <p className="truncate text-[11px] opacity-70">{g.startTime}–{g.endTime}</p>
-                    {height > 60 && <p className="truncate text-[11px] opacity-60">{[g.teacher?.fullName, g.room].filter(Boolean).join(' · ')}</p>}
-                  </Link>
-                );
-              })}
-            </div>
-          );
-        })}
+        <div className="flex items-center gap-1 rounded-full bg-white p-1 shadow-sm dark:bg-slate-900">
+          <button onClick={() => setShift((s) => s - 1)} className="h-7 w-7 rounded-full text-stone-500 hover:bg-stone-100">‹</button>
+          <button onClick={() => setShift(0)} className={`rounded-full px-3 py-1 text-xs font-semibold ${shift === 0 ? 'bg-stone-900 text-white' : 'text-stone-600'}`}>Bu hafta</button>
+          <button onClick={() => setShift((s) => s + 1)} className="h-7 w-7 rounded-full text-stone-500 hover:bg-stone-100">›</button>
+        </div>
       </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {kpis.map((c) => (
+          <div key={c.l} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 dark:bg-slate-900">
+            <span className={`h-2 w-2 rounded-full ${c.dot}`} />
+            <div>
+              <p className="text-lg font-bold text-stone-900 dark:text-white">{c.v}</p>
+              <p className="text-[11px] text-stone-500">{c.l}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {groups.length === 0 ? (
+        <div className="rounded-[24px] bg-white p-10 text-center text-stone-500 dark:bg-slate-900">Guruhlar yo'q</div>
+      ) : (
+        <div className="overflow-x-auto rounded-[24px] bg-white p-3 dark:bg-slate-900">
+          <div className="grid min-w-[900px] grid-cols-7 gap-2">
+            {days.map(({ k, date, list, isToday }, i) => (
+              <div key={k} className={`rounded-2xl p-2 ${isToday ? 'bg-rose-50 ring-1 ring-rose-200 dark:bg-rose-500/10 dark:ring-rose-500/30' : 'bg-stone-50 dark:bg-slate-800/50'}`}>
+                <div className="mb-2 flex items-center gap-2 px-1 pt-1">
+                  <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${isToday ? 'bg-rose-500 text-white' : 'text-stone-800 dark:text-white'}`}>{date.getDate()}</span>
+                  <div className="leading-tight">
+                    <p className={`text-xs font-semibold ${isToday ? 'text-rose-600' : 'text-stone-800 dark:text-white'}`}>{WEEK_KEYS[i]}</p>
+                    <p className="text-[10px] text-stone-400">{list.length} ta dars</p>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  {list.map((g) => {
+                    const t = toneOf.get(g.id)!;
+                    const live = isToday && nowMin >= toMin(g.startTime) && nowMin < toMin(g.endTime);
+                    return (
+                      <Link
+                        key={g.id}
+                        href={`/groups/${g.id}`}
+                        title={`${g.name} · ${g.startTime}–${g.endTime}`}
+                        className={`block rounded-xl border-l-[3px] px-2.5 py-2 transition hover:shadow-md ${t.card} ${live ? 'shadow-md ring-1 ring-rose-300' : ''}`}
+                      >
+                        {live && <p className="flex items-center gap-1 text-[10px] font-semibold text-rose-500"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" />Hozir</p>}
+                        <p className={`text-[11px] font-semibold ${t.time}`}>{g.startTime}–{g.endTime}</p>
+                        <p className="truncate text-xs font-bold text-stone-900 dark:text-white">{g.name}</p>
+                        <p className="truncate text-[10px] text-stone-500">
+                          {[shortName(g.teacher?.fullName), g._count?.students ? String(g._count.students) : ''].filter(Boolean).join(' · ')}
+                        </p>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
