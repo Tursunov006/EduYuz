@@ -130,6 +130,8 @@ model Group {
   archivedAt DateTime? @map("archived_at")
   // Dars o'tadigan xona (masalan: "Cambridge xonasi"); dars jadvalida xonalar bo'yicha ustunlar chiqadi
   room      String?  @db.VarChar(60)
+  // "Dars boshlanyapti" avtomatik xabari shu sanada (YYYY-MM-DD, Toshkent) yuborilgan — qayta yuborilmasin
+  lastStartNotifiedOn String? @map("last_start_notified_on") @db.VarChar(10)
 
   center      Center         @relation(fields: [centerId], references: [id], onDelete: Cascade)
   course      Course         @relation(fields: [courseId], references: [id], onDelete: Restrict)

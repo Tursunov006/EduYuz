@@ -153,6 +153,41 @@ export class GroupsService {
     };
   }
 
+  // Avtomatik "Dars boshlanyapti": har 5 daqiqada (Supabase cron) chaqiriladi.
+  // Bugun dars kuni bo'lgan va boshlanish vaqti endigina kelgan (0–15 daqiqa) guruhlarga bir marta yuboradi.
+  async autoNotifyLessonStarts(now: Date = new Date()) {
+    const tk = new Date(now.getTime() + 5 * 60 * 60 * 1000); // Toshkent = UTC+5
+    const today = tk.toISOString().slice(0, 10);
+    const dayKey = ['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan'][tk.getUTCDay()];
+    const nowMin = tk.getUTCHours() * 60 + tk.getUTCMinutes();
+
+    const groups = await this.prisma.group.findMany({
+      where: { archivedAt: null },
+      select: { id: true, days: true, startTime: true, lastStartNotifiedOn: true },
+    });
+    const due = groups.filter((g) => {
+      const days = Array.isArray(g.days) ? (g.days as string[]) : String(g.days || '').split(/[-,\s]+/);
+      if (!days.includes(dayKey) || g.lastStartNotifiedOn === today) return false;
+      const m = /^(\d{1,2}):(\d{2})$/.exec(g.startTime || '');
+      if (!m) return false;
+      const diff = nowMin - (Number(m[1]) * 60 + Number(m[2]));
+      return diff >= 0 && diff < 15;
+    });
+
+    const results: { groupId: string; sent: number }[] = [];
+    for (const g of due) {
+      // Bir vaqtda ikki chaqiruv bo'lsa ham faqat bittasi yuboradi
+      const claimed = await this.prisma.group.updateMany({
+        where: { id: g.id, OR: [{ lastStartNotifiedOn: null }, { lastStartNotifiedOn: { not: today } }] },
+        data: { lastStartNotifiedOn: today },
+      });
+      if (claimed.count !== 1) continue;
+      const r = await this.notifyLessonStart(g.id).catch(() => ({ sent: 0 }));
+      results.push({ groupId: g.id, sent: r.sent });
+    }
+    return { checked: groups.length, notified: results.length, results };
+  }
+
   async findOne(id: string) {
     const group = await this.prisma.group.findUnique({
       where: { id },
