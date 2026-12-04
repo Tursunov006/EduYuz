@@ -59,6 +59,14 @@ export class GroupsController {
     );
   }
 
+  // "Bugun dars bor" eslatmasini qo'lda yuborish (admin)
+  @Roles(RoleType.admin)
+  @Post(':id/notify-today')
+  async notifyToday(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    await this.access.group(user, id);
+    return this.groupsService.notifyLessonStart(id, 'manual', true);
+  }
+
   // Guruh ota-onalariga yuborilgan xabarlar tarixi
   @Get(':id/notifications')
   async notifications(@Param('id') id: string, @CurrentUser() user: AuthUser) {
