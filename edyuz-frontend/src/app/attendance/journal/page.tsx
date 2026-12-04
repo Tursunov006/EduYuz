@@ -65,9 +65,23 @@ export default function AttendanceJournalPage() {
   const [mode, setMode] = useState<'30' | 'months'>('30');
   const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const todayStr = fmt(new Date());
-  const cutoff = fmt(new Date(Date.now() - 29 * 86400000));
+  // 30 kunlik davr guruh ochilgan kundan hisoblanadi: masalan 17-dan keyingi oyning 17-sigacha
+  const [periodShift, setPeriodShift] = useState(0);
+  const anchorDay = (() => {
+    const c = groups.find((g) => g.id === groupId)?.createdAt;
+    return c ? new Date(c).getDate() : 1;
+  })();
+  const atAnchor = (y: number, m: number) => new Date(y, m, Math.min(anchorDay, new Date(y, m + 1, 0).getDate()));
+  const nowD = new Date();
+  let baseY = nowD.getFullYear(), baseM = nowD.getMonth();
+  if (atAnchor(baseY, baseM) > nowD) baseM -= 1;
+  const pStartD = atAnchor(baseY, baseM + periodShift);
+  const pEndD = atAnchor(pStartD.getFullYear(), pStartD.getMonth() + 1);
+  const cutoff = fmt(pStartD);
+  const pEnd = fmt(pEndD);
+  const lastDay = fmt(new Date(pEndD.getTime() - 86400000));
   const qFrom = mode === '30' ? cutoff.slice(0, 7) : fromMonth;
-  const qTo = mode === '30' ? todayStr.slice(0, 7) : toMonth;
+  const qTo = mode === '30' ? lastDay.slice(0, 7) : toMonth;
   const [data, setData] = useState<Journal | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -90,6 +104,7 @@ export default function AttendanceJournalPage() {
     const start = g?.createdAt ? String(g.createdAt).slice(0, 7) : currentMonth();
     setFromMonth(start < currentMonth() ? start : currentMonth());
     setToMonth(currentMonth());
+    setPeriodShift(0);
   }, [groupId, groups]);
 
   useEffect(() => {
@@ -143,12 +158,12 @@ export default function AttendanceJournalPage() {
       for (let d = 1; d <= total; d++) {
         const date = `${month}-${String(d).padStart(2, '0')}`;
         const dow = DOW[new Date(y, mo - 1, d).getDay()];
-        if (mode === '30' && (date < cutoff || date > todayStr)) continue;
+        if (mode === '30' && (date < cutoff || date >= pEnd)) continue;
         if (marked.has(date) || (lessonDays.has(dow) && (!startDate || date >= startDate))) cols.push({ date, day: d, dow, month });
       }
     }
     return cols;
-  }, [data, groups, mode, cutoff, todayStr]);
+  }, [data, groups, mode, cutoff, pEnd]);
 
   const byKey = useMemo(() => {
     const m = new Map<string, Status>();
@@ -184,7 +199,7 @@ export default function AttendanceJournalPage() {
     return `${MONTHS[mo - 1]} ${y}`;
   };
   const dm = (d: string) => `${d.slice(8)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
-  const monthLabel = mode === '30' ? `So‘nggi 30 kun (${dm(cutoff)} – ${dm(todayStr)})` : fromMonth === toMonth ? labelOf(fromMonth) : `${labelOf(fromMonth)} – ${labelOf(toMonth)}`;
+  const monthLabel = mode === '30' ? `${dm(cutoff)} – ${dm(pEnd)}` : fromMonth === toMonth ? labelOf(fromMonth) : `${labelOf(fromMonth)} – ${labelOf(toMonth)}`;
   // Sarlavhadagi oy guruhlari (har oy ustida nomi)
   const monthSpans = columns.reduce<{ month: string; count: number }[]>((acc, c) => {
     const last = acc[acc.length - 1];
@@ -197,7 +212,7 @@ export default function AttendanceJournalPage() {
   function exportExcel() {
     if (!data) return;
     exportToExcel(
-      `Davomat_jurnali_${data.group.name}_${mode === '30' ? `${cutoff}_${todayStr}` : `${fromMonth}_${toMonth}`}`,
+      `Davomat_jurnali_${data.group.name}_${mode === '30' ? `${cutoff}_${pEnd}` : `${fromMonth}_${toMonth}`}`,
       [
         { header: 'O‘quvchi', key: 'fullName', width: 200 },
         ...columns.map((c) => ({
@@ -264,7 +279,15 @@ export default function AttendanceJournalPage() {
           ))}
         </div>
         {mode === '30' ? (
-          <span className="text-sm font-semibold text-slate-700">{monthLabel}</span>
+          <div className="flex items-center gap-1 h-10 rounded-xl bg-white border border-slate-200 px-1">
+            <button onClick={() => setPeriodShift((v) => v - 1)} title="Oldingi davr" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="px-2 text-sm font-semibold text-slate-800">{monthLabel}</span>
+            <button onClick={() => setPeriodShift((v) => v + 1)} title="Keyingi davr" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         ) : [
           { label: 'dan', value: fromMonth, set: (v: string) => setFromMonth(v > toMonth ? toMonth : v) },
           { label: 'gacha', value: toMonth, set: (v: string) => setToMonth(v < fromMonth ? fromMonth : v) },
