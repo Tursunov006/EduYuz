@@ -108,7 +108,7 @@ export class GroupsService {
 
   // "Dars boshlanyapti" xabari: guruhdagi faol o'quvchilarning Telegram botga ulangan ota-onalariga yuboriladi.
   // Telegramga ulanmaganlarga hech narsa ketmaydi (ular natijada alohida sanaladi).
-  async notifyLessonStart(groupId: string, source: 'auto' | 'manual' = 'manual') {
+  async notifyLessonStart(groupId: string, source: 'auto' | 'manual' = 'manual', reminder = false) {
     const group = await this.prisma.group.findUnique({
       where: { id: groupId },
       include: { students: { include: { student: true } } },
@@ -129,10 +129,13 @@ export class GroupsService {
         logs.push({ studentId: st.id, studentName: st.fullName, status: 'no_telegram' });
         continue;
       }
-      const text =
-        `⏰ <b>Dars boshlanyapti!</b>\n\n` +
-        `Farzandingiz <b>${esc(st.fullName)}</b>ning <b>${esc(group.name)}</b> guruhi darsi ` +
-        `<b>${esc(group.startTime)}</b> da boshlanadi.`;
+      const text = reminder
+        ? `📅 <b>Bugun dars bor!</b>\n\n` +
+          `Farzandingiz <b>${esc(st.fullName)}</b>ning <b>${esc(group.name)}</b> guruhi darsi ` +
+          `bugun soat <b>${esc(group.startTime)}</b> da boshlanadi.`
+        : `⏰ <b>Dars boshlanyapti!</b>\n\n` +
+          `Farzandingiz <b>${esc(st.fullName)}</b>ning <b>${esc(group.name)}</b> guruhi darsi ` +
+          `<b>${esc(group.startTime)}</b> da boshlanadi.`;
       const key = `${st.parentChatId}:${st.id}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -144,7 +147,7 @@ export class GroupsService {
     if (logs.length) {
       await this.prisma.notificationLog
         .createMany({
-          data: logs.map((l) => ({ ...l, centerId: group.centerId, groupId: group.id, kind: 'lesson_start', source })),
+          data: logs.map((l) => ({ ...l, centerId: group.centerId, groupId: group.id, kind: reminder ? 'lesson_reminder' : 'lesson_start', source })),
         })
         .catch(() => undefined); // tarix yozilmasa ham xabar yuborilgan bo'ladi
     }
@@ -163,13 +166,20 @@ export class GroupsService {
     };
   }
 
-  // Avtomatik "Dars boshlanyapti": har 5 daqiqada (Supabase cron) chaqiriladi.
-  // Bugun dars kuni bo'lgan va boshlanish vaqti endigina kelgan (0–15 daqiqa) guruhlarga bir marta yuboradi.
+  // Avtomatik eslatma: har kuni soat 09:00 va 12:00 da (Toshkent) bugun darsi bor guruhlarning
+  // ota-onalariga "Bugun dars bor" xabari. Dars allaqachon boshlangan guruhlarga yuborilmaydi.
+  // Supabase cron har 5 daqiqada chaqiradi; har bir vaqt uchun guruhga faqat bir marta ketadi.
+  static readonly REMINDER_HOURS = [9, 12];
+
   async autoNotifyLessonStarts(now: Date = new Date()) {
     const tk = new Date(now.getTime() + 5 * 60 * 60 * 1000); // Toshkent = UTC+5
-    const today = tk.toISOString().slice(0, 10);
+    const hour = tk.getUTCHours();
+    const nowMin = hour * 60 + tk.getUTCMinutes();
+    if (!GroupsService.REMINDER_HOURS.includes(hour) || tk.getUTCMinutes() >= 15) {
+      return { checked: 0, notified: 0, results: [] };
+    }
+    const slot = `${tk.toISOString().slice(5, 10)}@${String(hour).padStart(2, '0')}`; // masalan 12-04@09
     const dayKey = ['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan'][tk.getUTCDay()];
-    const nowMin = tk.getUTCHours() * 60 + tk.getUTCMinutes();
 
     const groups = await this.prisma.group.findMany({
       where: { archivedAt: null },
@@ -177,22 +187,21 @@ export class GroupsService {
     });
     const due = groups.filter((g) => {
       const days = Array.isArray(g.days) ? (g.days as string[]) : String(g.days || '').split(/[-,\s]+/);
-      if (!days.includes(dayKey) || g.lastStartNotifiedOn === today) return false;
+      if (!days.includes(dayKey) || g.lastStartNotifiedOn === slot) return false;
       const m = /^(\d{1,2}):(\d{2})$/.exec(g.startTime || '');
       if (!m) return false;
-      const diff = nowMin - (Number(m[1]) * 60 + Number(m[2]));
-      return diff >= 0 && diff < 15;
+      return Number(m[1]) * 60 + Number(m[2]) > nowMin; // dars hali boshlanmagan
     });
 
     const results: { groupId: string; sent: number }[] = [];
     for (const g of due) {
       // Bir vaqtda ikki chaqiruv bo'lsa ham faqat bittasi yuboradi
       const claimed = await this.prisma.group.updateMany({
-        where: { id: g.id, OR: [{ lastStartNotifiedOn: null }, { lastStartNotifiedOn: { not: today } }] },
-        data: { lastStartNotifiedOn: today },
+        where: { id: g.id, OR: [{ lastStartNotifiedOn: null }, { lastStartNotifiedOn: { not: slot } }] },
+        data: { lastStartNotifiedOn: slot },
       });
       if (claimed.count !== 1) continue;
-      const r = await this.notifyLessonStart(g.id, 'auto').catch(() => ({ sent: 0 }));
+      const r = await this.notifyLessonStart(g.id, 'auto', true).catch(() => ({ sent: 0 }));
       results.push({ groupId: g.id, sent: r.sent });
     }
     return { checked: groups.length, notified: results.length, results };

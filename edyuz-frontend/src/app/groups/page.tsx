@@ -1216,7 +1216,7 @@ export default function GroupsPage() {
           <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg max-h-[80vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="px-5 py-4 border-b border-slate-200">
               <h3 className="text-base font-bold text-slate-900">Xabarlar tarixi — {historyGroup.name}</h3>
-              <p className="text-xs text-slate-500 mt-0.5">«Dars boshlanyapti» xabari kimga va qachon ketgani</p>
+              <p className="text-xs text-slate-500 mt-0.5">Dars haqidagi xabarlar kimga va qachon ketgani (avtomatik: 09:00 va 12:00)</p>
             </div>
             <div className="overflow-y-auto px-5 py-3 flex-1">
               {historyRows === null ? (
@@ -1231,7 +1231,7 @@ export default function GroupsPage() {
                         <p className="font-medium text-slate-800 truncate">{r.studentName}</p>
                         <p className="text-xs text-slate-500">
                           {new Date(r.createdAt).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                          {' · '}{r.source === 'auto' ? 'avtomatik' : 'qo‘lda'}
+                          {' · '}{r.kind === 'lesson_reminder' ? 'Bugun dars bor' : 'Dars boshlanyapti'}{' · '}{r.source === 'auto' ? 'avtomatik' : 'qo‘lda'}
                         </p>
                       </div>
                       <span className={`shrink-0 inline-flex items-center h-6 px-2.5 rounded-full text-xs font-medium ${
