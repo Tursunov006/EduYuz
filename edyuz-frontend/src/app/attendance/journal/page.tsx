@@ -79,9 +79,8 @@ export default function AttendanceJournalPage() {
   const pEndD = atAnchor(pStartD.getFullYear(), pStartD.getMonth() + 1);
   const cutoff = fmt(pStartD);
   const pEnd = fmt(pEndD);
-  const lastDay = fmt(new Date(pEndD.getTime() - 86400000));
   const qFrom = mode === '30' ? cutoff.slice(0, 7) : fromMonth;
-  const qTo = mode === '30' ? lastDay.slice(0, 7) : toMonth;
+  const qTo = mode === '30' ? pEnd.slice(0, 7) : toMonth;
   const [data, setData] = useState<Journal | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -158,7 +157,7 @@ export default function AttendanceJournalPage() {
       for (let d = 1; d <= total; d++) {
         const date = `${month}-${String(d).padStart(2, '0')}`;
         const dow = DOW[new Date(y, mo - 1, d).getDay()];
-        if (mode === '30' && (date < cutoff || date >= pEnd)) continue;
+        if (mode === '30' && (date < cutoff || date > pEnd)) continue;
         if (marked.has(date) || (lessonDays.has(dow) && (!startDate || date >= startDate))) cols.push({ date, day: d, dow, month });
       }
     }
