@@ -6,7 +6,6 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import axios from 'axios';
 import '@/lib/api';
-import GroupsPage from '../groups/page';
 
 interface Group {
   id: string;
@@ -125,9 +124,11 @@ export default function SchedulePage() {
         </div>
 
         {view === 'week' ? (
-          <div className="-mx-4 sm:-mx-8">
-            <GroupsPage />
-          </div>
+          loading ? (
+            <div className="h-96 animate-pulse rounded-[28px] bg-stone-200/70" />
+          ) : (
+            <WeekView groups={groups} now={now} />
+          )
         ) : loading ? (
           <div className="grid gap-5 md:grid-cols-[1fr_320px]">
             <div className="h-52 animate-pulse rounded-[28px] bg-stone-200/70" />
@@ -215,6 +216,105 @@ export default function SchedulePage() {
             </div>
           </>
         )}
+      </div>
+    </div>
+  );
+}
+
+const WEEK_FULL = ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba', 'Yakshanba'];
+const BLOCK_TONES = [
+  'bg-indigo-50 border-indigo-400 text-indigo-900',
+  'bg-emerald-50 border-emerald-400 text-emerald-900',
+  'bg-rose-50 border-rose-400 text-rose-900',
+  'bg-amber-50 border-amber-400 text-amber-900',
+  'bg-sky-50 border-sky-400 text-sky-900',
+  'bg-violet-50 border-violet-400 text-violet-900',
+];
+const HOUR = 52;
+
+// Haftalik jadval: 7 kun ustunlari, vaqt bo'yicha ixcham bloklar
+function WeekView({ groups, now }: { groups: Group[]; now: Date }) {
+  const toneOf = new Map(groups.map((g, i) => [g.id, BLOCK_TONES[i % BLOCK_TONES.length]]));
+  const mins = groups.flatMap((g) => [toMin(g.startTime), toMin(g.endTime)]).filter((m) => m > 0);
+  const startH = mins.length ? Math.max(0, Math.floor(Math.min(...mins) / 60)) : 8;
+  const endH = mins.length ? Math.min(24, Math.ceil(Math.max(...mins) / 60)) : 18;
+  const hours = Array.from({ length: Math.max(1, endH - startH) }, (_, i) => startH + i);
+  const todayKey = JS_DAY[now.getDay()];
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+
+  if (groups.length === 0)
+    return <div className="rounded-[28px] bg-white p-10 text-center text-stone-500 dark:bg-slate-900">Guruhlar yo'q</div>;
+
+  return (
+    <div className="overflow-x-auto rounded-[28px] bg-white p-4 dark:bg-slate-900 sm:p-6">
+      <div className="grid min-w-[820px]" style={{ gridTemplateColumns: '52px repeat(7, minmax(0, 1fr))' }}>
+        <div />
+        {WEEK_KEYS.map((k, i) => {
+          const d = new Date(monday);
+          d.setDate(monday.getDate() + i);
+          const isToday = k === todayKey;
+          return (
+            <div key={k} className="pb-3 text-center">
+              <p className={`text-[11px] font-semibold uppercase tracking-wider ${isToday ? 'text-rose-500' : 'text-stone-400'}`}>{WEEK_FULL[i].slice(0, 3)}</p>
+              <p className={`mx-auto mt-1 flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${isToday ? 'bg-rose-500 text-white' : 'text-stone-800 dark:text-white'}`}>{d.getDate()}</p>
+            </div>
+          );
+        })}
+
+        <div className="relative" style={{ height: hours.length * HOUR }}>
+          {hours.map((h, i) => (
+            <span key={h} className="absolute right-2 -translate-y-1/2 text-[11px] text-stone-400" style={{ top: i * HOUR }}>
+              {String(h).padStart(2, '0')}:00
+            </span>
+          ))}
+        </div>
+        {WEEK_KEYS.map((k) => {
+          const dayGroups = groups
+            .filter((g) => parseDays(g.days).includes(k))
+            .sort((a, b) => toMin(a.startTime) - toMin(b.startTime));
+          // Ustma-ust tushgan darslar yonma-yon chiqadi
+          const lanes: number[] = [];
+          const placed = dayGroups.map((g) => {
+            const s = toMin(g.startTime);
+            let lane = lanes.findIndex((end) => end <= s);
+            if (lane === -1) lane = lanes.length;
+            lanes[lane] = toMin(g.endTime);
+            return { g, lane };
+          });
+          const laneCount = Math.max(1, lanes.length);
+          const isToday = k === todayKey;
+          return (
+            <div key={k} className={`relative border-l border-stone-100 dark:border-slate-800 ${isToday ? 'bg-rose-50/40 dark:bg-rose-500/5' : ''}`} style={{ height: hours.length * HOUR }}>
+              {hours.map((h, i) => (
+                <div key={h} className="absolute inset-x-0 border-t border-dashed border-stone-100 dark:border-slate-800" style={{ top: i * HOUR }} />
+              ))}
+              {isToday && nowMin >= startH * 60 && nowMin <= endH * 60 && (
+                <div className="absolute inset-x-0 z-10 h-0.5 bg-rose-500" style={{ top: ((nowMin - startH * 60) / 60) * HOUR }}>
+                  <span className="absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full bg-rose-500" />
+                </div>
+              )}
+              {placed.map(({ g, lane }) => {
+                const top = ((toMin(g.startTime) - startH * 60) / 60) * HOUR;
+                const height = Math.max(26, ((toMin(g.endTime) - toMin(g.startTime)) / 60) * HOUR - 4);
+                return (
+                  <Link
+                    key={g.id}
+                    href={`/groups/${g.id}`}
+                    title={`${g.name} · ${g.startTime}–${g.endTime}`}
+                    className={`absolute overflow-hidden rounded-xl border-l-[3px] px-2 py-1.5 transition hover:shadow-md ${toneOf.get(g.id)}`}
+                    style={{ top: top + 2, height, left: `calc(${(lane / laneCount) * 100}% + 3px)`, width: `calc(${100 / laneCount}% - 6px)` }}
+                  >
+                    <p className="truncate text-xs font-semibold">{g.name}</p>
+                    <p className="truncate text-[11px] opacity-70">{g.startTime}–{g.endTime}</p>
+                    {height > 60 && <p className="truncate text-[11px] opacity-60">{[g.teacher?.fullName, g.room].filter(Boolean).join(' · ')}</p>}
+                  </Link>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
