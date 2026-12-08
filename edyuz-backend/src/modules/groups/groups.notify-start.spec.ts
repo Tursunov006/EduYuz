@@ -1,9 +1,10 @@
 import { GroupsService } from './groups.service';
 
 describe('GroupsService.notifyLessonStart', () => {
-  const mk = (students: any[]) => {
+  const mk = (students: any[], shared: any[] = []) => {
     const prisma: any = {
       notificationLog: { createMany: jest.fn().mockResolvedValue({}) },
+      student: { groupBy: jest.fn().mockResolvedValue(shared) },
       group: { findUnique: jest.fn().mockResolvedValue({ id: 'g1', centerId: 'c1', name: 'IT <01>', startTime: '18:00', students: students.map((student) => ({ student })) }) },
     };
     const telegram: any = { sendMessage: jest.fn().mockResolvedValue(true) };
@@ -33,6 +34,19 @@ describe('GroupsService.notifyLessonStart', () => {
     const r = await svc.notifyLessonStart('g1');
     expect(r).toMatchObject({ sent: 0, failed: 1 });
   });
+
+  it("3 tadan ortiq o'quvchili umumiy chatga yubormaydi", async () => {
+    const { svc, telegram } = mk(
+      [
+        { id: 'a', fullName: 'Ali', status: 'active', parentChatId: BigInt(99) },
+        { id: 'b', fullName: 'Vali', status: 'active', parentChatId: BigInt(11) },
+      ],
+      [{ parentChatId: BigInt(99), _count: { _all: 18 } }, { parentChatId: BigInt(11), _count: { _all: 1 } }],
+    );
+    const r = await svc.notifyLessonStart('g1');
+    expect(r).toMatchObject({ sent: 1, noTelegram: 1 });
+    expect(String(telegram.sendMessage.mock.calls[0][0])).toBe('11');
+  });
 });
 
 describe('notifyLessonStart tarixi', () => {
@@ -40,6 +54,7 @@ describe('notifyLessonStart tarixi', () => {
     const createMany = jest.fn().mockResolvedValue({});
     const prisma: any = {
       notificationLog: { createMany },
+      student: { groupBy: jest.fn().mockResolvedValue([]) },
       group: { findUnique: jest.fn().mockResolvedValue({ id: 'g1', centerId: 'c1', name: 'IT', startTime: '18:00', students: [
         { student: { id: 'a', fullName: 'Ali', status: 'active', parentChatId: BigInt(1) } },
         { student: { id: 'b', fullName: 'Vali', status: 'active', parentChatId: null } },
