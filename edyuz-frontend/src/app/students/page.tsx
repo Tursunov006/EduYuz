@@ -299,6 +299,13 @@ export default function StudentsPage() {
   const MONTH_NAMES = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
   const monthName = MONTH_NAMES[new Date().getMonth()];
   const archivedCount = students.length - activeAll.length;
+  // Bitta Telegram chatga ko'p o'quvchi ulangan bo'lsa — odatda xodim QR'ni o'z telefonida ochgan.
+  // Aka-uka/opa-singil uchun 3 tagacha normal, undan ko'pi shubhali.
+  const SHARED_CHAT_LIMIT = 3;
+  const chatCount: Record<string, number> = {};
+  activeAll.forEach((x: any) => { if (x.parentChatId) chatCount[String(x.parentChatId)] = (chatCount[String(x.parentChatId)] || 0) + 1; });
+  const sharedChat = (x: any) => (x.parentChatId ? chatCount[String(x.parentChatId)] || 0 : 0) > SHARED_CHAT_LIMIT;
+  const sharedCount = activeAll.filter(sharedChat).length;
 
   return (
     <div className="space-y-6 max-w-[1400px] mx-auto pb-10">
@@ -317,6 +324,13 @@ export default function StudentsPage() {
           )}
         </p>
       </div>
+
+      {sharedCount > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          ⚠️ {sharedCount} ta o‘quvchi bitta Telegram chatga ulangan. Ehtimol QR/havola ota-ona emas, xodim telefonida ochilgan —
+          ularning xabarlari ota-onalarga yetmaydi. Bu o‘quvchilarni Telegramdan uzib, ota-onaning o‘zi ulansin.
+        </div>
+      )}
 
       {/* Asboblar paneli: qidiruv va amallar */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -473,8 +487,10 @@ export default function StudentsPage() {
                       <td className="px-5 py-3.5 text-slate-600 whitespace-nowrap">{s.phone || '—'}</td>
                       <td className="px-5 py-3.5 whitespace-nowrap">
                         <p className="text-slate-600">{s.parentPhone || '—'}</p>
-                        <p className={`text-xs ${s.parentChatId ? 'text-sky-600' : 'text-slate-500'}`}>
-                          {s.parentChatId ? 'Telegram ulangan' : 'Telegram ulanmagan'}
+                        <p className={`text-xs ${sharedChat(s) ? 'text-amber-600' : s.parentChatId ? 'text-sky-600' : 'text-slate-500'}`}>
+                          {sharedChat(s)
+                            ? `⚠️ Umumiy chat (${chatCount[String(s.parentChatId)]} ta o‘quvchi)`
+                            : s.parentChatId ? 'Telegram ulangan' : 'Telegram ulanmagan'}
                         </p>
                       </td>
                       <td
