@@ -65,18 +65,13 @@ export default function AttendanceJournalPage() {
   const [mode, setMode] = useState<'30' | 'months'>('30');
   const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const todayStr = fmt(new Date());
-  // 30 kunlik davr guruh ochilgan kundan hisoblanadi: masalan 17-dan keyingi oyning 17-sigacha
+  // "30 kun": bugun bilan tugaydigan so'nggi 30 kun; ‹ › tugmalari davrni 30 kunga siljitadi
   const [periodShift, setPeriodShift] = useState(0);
-  const anchorDay = (() => {
-    const c = groups.find((g) => g.id === groupId)?.createdAt;
-    return c ? new Date(c).getDate() : 1;
-  })();
-  const atAnchor = (y: number, m: number) => new Date(y, m, Math.min(anchorDay, new Date(y, m + 1, 0).getDate()));
-  const nowD = new Date();
-  let baseY = nowD.getFullYear(), baseM = nowD.getMonth();
-  if (atAnchor(baseY, baseM) > nowD) baseM -= 1;
-  const pStartD = atAnchor(baseY, baseM + periodShift);
-  const pEndD = atAnchor(pStartD.getFullYear(), pStartD.getMonth() + 1);
+  const pEndD = new Date();
+  pEndD.setHours(12, 0, 0, 0);
+  pEndD.setDate(pEndD.getDate() + periodShift * 30);
+  const pStartD = new Date(pEndD);
+  pStartD.setDate(pStartD.getDate() - 29);
   const cutoff = fmt(pStartD);
   const pEnd = fmt(pEndD);
   const qFrom = mode === '30' ? cutoff.slice(0, 7) : fromMonth;
@@ -242,7 +237,7 @@ export default function AttendanceJournalPage() {
             <ArrowLeft className="w-3.5 h-3.5" /> Davomat belgilash
           </Link>
           <h1 className="mt-1 text-2xl sm:text-[26px] font-bold text-slate-900 leading-tight">Davomat jurnali</h1>
-          <p className="text-sm text-slate-500 mt-1">So‘nggi 30 kun yoki tanlangan oylar oralig‘idagi davomat: o‘quvchilar × dars kunlari</p>
+          <p className="text-sm text-slate-500 mt-1">So‘nggi 30 kun (bugungacha) yoki tanlangan oylar oralig‘idagi davomat: o‘quvchilar × dars kunlari</p>
         </div>
         <button
           onClick={exportExcel}
@@ -283,7 +278,7 @@ export default function AttendanceJournalPage() {
               <ChevronLeft className="w-4 h-4" />
             </button>
             <span className="px-2 text-sm font-semibold text-slate-800">{monthLabel}</span>
-            <button onClick={() => setPeriodShift((v) => v + 1)} title="Keyingi davr" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+            <button onClick={() => setPeriodShift((v) => Math.min(0, v + 1))} disabled={periodShift >= 0} title="Keyingi davr" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30">
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
@@ -326,7 +321,7 @@ export default function AttendanceJournalPage() {
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm border-collapse">
               <thead>
-                {monthSpans.length > 1 && (
+                {monthSpans.length > 0 && (
                   <tr className="bg-slate-50 text-slate-600">
                     <th className="sticky left-0 z-10 bg-slate-50" />
                     {monthSpans.map((m) => (
