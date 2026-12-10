@@ -327,8 +327,8 @@ export default function StudentsPage() {
 
       {sharedCount > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          ⚠️ {sharedCount} ta o‘quvchi bitta Telegram chatga ulangan. Ehtimol QR/havola ota-ona emas, xodim telefonida ochilgan —
-          ularning xabarlari ota-onalarga yetmaydi. Bu o‘quvchilarni Telegramdan uzib, ota-onaning o‘zi ulansin.
+          ⚠️ {sharedCount} ta o‘quvchi umumiy Telegram chatga ulangan (bir chatga {SHARED_CHAT_LIMIT} tadan ortiq o‘quvchi).
+          Bunday chatga dars eslatmalari yuborilmaydi — har bir ota-ona o‘z Telegramini alohida ulashi kerak.
         </div>
       )}
 
