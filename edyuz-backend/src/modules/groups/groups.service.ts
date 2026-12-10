@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SmsService } from '../sms/sms.service';
+import { PaymentsService } from '../payments/payments.service';
 import { TelegramService } from '../telegram/telegram.service';
 import { CreateGroupDto } from './dto/create-group.dto';
 import { UpdateGroupDto } from './dto/update-group.dto';
@@ -270,7 +271,26 @@ export class GroupsService {
       throw new NotFoundException('Guruh topilmadi');
     }
 
-    return group;
+    // Har bir o'quvchi uchun joriy to'lov oyi qachongacha to'langan (paidUntil):
+    // shu davr uchun oylik yechilgan va balans manfiy bo'lmasa — davr tugash sanasi.
+    const now = new Date();
+    const charges = await this.prisma.payment.findMany({
+      where: {
+        studentId: { in: group.students.map((gs) => gs.studentId) },
+        amount: { lt: 0 },
+        comment: { contains: `[oylik:${group.id}:` },
+      },
+      select: { studentId: true, comment: true },
+    });
+    const students = group.students.map((gs) => {
+      const cycle = PaymentsService.currentCycle(gs.joinedAt, now);
+      const marker = `[oylik:${group.id}:${PaymentsService.periodKey(cycle.start)}]`;
+      const charged = charges.some((c) => c.studentId === gs.studentId && c.comment?.includes(marker));
+      const paidUntil = charged && Number(gs.student.balance) >= 0 ? cycle.end : null;
+      return { ...gs, paidUntil };
+    });
+
+    return { ...group, students };
   }
 
   async update(id: string, dto: UpdateGroupDto) {
