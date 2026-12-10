@@ -11,12 +11,12 @@ const FLAKES = Array.from({ length: 36 }, (_, i) => ({
   drift: ((i * 13) % 40) - 20,
 }));
 
-/** Butun ekran bo'ylab yog'ayotgan qor (faqat katta ekranda, harakat kamaytirilganda o'chadi). */
+/** Butun ekran bo'ylab yog'ayotgan qor (telefonda ham, harakat kamaytirilganda o'chadi). */
 export function Snow() {
   const { on } = useHoliday();
   if (!on) return null;
   return (
-    <div aria-hidden className="holiday-snow pointer-events-none fixed inset-0 z-[5] overflow-hidden hidden md:block">
+    <div aria-hidden className="holiday-snow pointer-events-none fixed inset-0 z-[5] overflow-hidden">
       {FLAKES.map((f, i) => (
         <span
           key={i}
