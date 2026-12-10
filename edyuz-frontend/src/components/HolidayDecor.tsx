@@ -3,33 +3,34 @@
 import { daysToNewYear, useHoliday, useLocal, writeLocal } from '@/lib/holiday';
 
 const BANNER_KEY = 'holiday-banner-closed';
-const FLAKES = Array.from({ length: 22 }, (_, i) => ({
+const FLAKES = Array.from({ length: 36 }, (_, i) => ({
   left: (i * 47) % 100,
-  size: 3 + ((i * 7) % 4),
-  dur: 9 + ((i * 5) % 8),
-  delay: -((i * 3) % 11),
+  size: 10 + ((i * 7) % 9),
+  dur: 12 + ((i * 5) % 10),
+  delay: -((i * 3) % 20),
   drift: ((i * 13) % 40) - 20,
 }));
 
-/** Tepada yengil qor (faqat katta ekranda, harakat kamaytirilganda o'chadi). */
+/** Butun ekran bo'ylab yog'ayotgan qor (faqat katta ekranda, harakat kamaytirilganda o'chadi). */
 export function Snow() {
   const { on } = useHoliday();
   if (!on) return null;
   return (
-    <div aria-hidden className="holiday-snow pointer-events-none fixed inset-x-0 top-0 z-[5] h-56 overflow-hidden hidden md:block">
+    <div aria-hidden className="holiday-snow pointer-events-none fixed inset-0 z-[5] overflow-hidden hidden md:block">
       {FLAKES.map((f, i) => (
         <span
           key={i}
           className="holiday-flake"
           style={{
             left: `${f.left}%`,
-            width: f.size,
-            height: f.size,
+            fontSize: f.size,
             animationDuration: `${f.dur}s`,
             animationDelay: `${f.delay}s`,
             ['--drift' as string]: `${f.drift}px`,
           }}
-        />
+        >
+          ❄
+        </span>
       ))}
     </div>
   );
@@ -64,7 +65,7 @@ export function SantaHat() {
   const { on } = useHoliday();
   if (!on) return null;
   return (
-    <svg aria-hidden viewBox="0 0 40 30" className="pointer-events-none absolute -top-[17px] left-[6px] h-[26px] w-[34px] rotate-[8deg]">
+    <svg aria-hidden viewBox="0 0 40 30" className="pointer-events-none absolute -top-[22px] left-[3px] h-[32px] w-[42px] rotate-[8deg]">
       <path d="M4 24 C6 8 18 2 30 6 C26 10 26 16 30 24 Z" fill="#dc2626" />
       <rect x="2" y="21" width="30" height="7" rx="3.5" fill="#fff" />
       <circle cx="31" cy="6" r="4" fill="#fff" />
