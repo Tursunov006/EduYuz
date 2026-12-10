@@ -122,22 +122,9 @@ export class GroupsService {
     let noTelegram = 0;
     const seen = new Set<string>();
 
-    // Bitta chat 3 tadan ortiq o'quvchiga bog'langan bo'lsa — bu ota-ona emas (xodim/umumiy chat).
-    // Bunday chatga xabar yuborilmaydi va "yuborildi" deb ham yozilmaydi.
-    const shared = new Set<string>(
-      (
-        await this.prisma.student.groupBy({
-          by: ['parentChatId'],
-          where: { status: 'active', centerId: group.centerId, parentChatId: { not: null } },
-          _count: { _all: true },
-        })
-      )
-        .filter((r) => r._count._all > GroupsService.SHARED_CHAT_LIMIT)
-        .map((r) => String(r.parentChatId)),
-    );
     const logs: { studentId: string; studentName: string; status: string }[] = [];
     for (const st of active) {
-      if (!st.parentChatId || shared.has(String(st.parentChatId))) {
+      if (!st.parentChatId) {
         noTelegram++;
         logs.push({ studentId: st.id, studentName: st.fullName, status: 'no_telegram' });
         continue;
@@ -183,7 +170,6 @@ export class GroupsService {
   // ota-onalariga "Bugun dars bor" xabari. Dars allaqachon boshlangan guruhlarga yuborilmaydi.
   // Supabase cron har 5 daqiqada chaqiradi; har bir vaqt uchun guruhga faqat bir marta ketadi.
   static readonly REMINDER_HOURS = [9, 12];
-  static readonly SHARED_CHAT_LIMIT = 3;
 
   async autoNotifyLessonStarts(now: Date = new Date()) {
     const tk = new Date(now.getTime() + 5 * 60 * 60 * 1000); // Toshkent = UTC+5

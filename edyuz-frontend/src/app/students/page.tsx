@@ -305,7 +305,6 @@ export default function StudentsPage() {
   const chatCount: Record<string, number> = {};
   activeAll.forEach((x: any) => { if (x.parentChatId) chatCount[String(x.parentChatId)] = (chatCount[String(x.parentChatId)] || 0) + 1; });
   const sharedChat = (x: any) => (x.parentChatId ? chatCount[String(x.parentChatId)] || 0 : 0) > SHARED_CHAT_LIMIT;
-  const sharedCount = activeAll.filter(sharedChat).length;
 
   return (
     <div className="space-y-6 max-w-[1400px] mx-auto pb-10">
@@ -324,13 +323,6 @@ export default function StudentsPage() {
           )}
         </p>
       </div>
-
-      {sharedCount > 0 && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          ⚠️ {sharedCount} ta o‘quvchi umumiy Telegram chatga ulangan (bir chatga {SHARED_CHAT_LIMIT} tadan ortiq o‘quvchi).
-          Bunday chatga dars eslatmalari yuborilmaydi — har bir ota-ona o‘z Telegramini alohida ulashi kerak.
-        </div>
-      )}
 
       {/* Asboblar paneli: qidiruv va amallar */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -489,7 +481,7 @@ export default function StudentsPage() {
                         <p className="text-slate-600">{s.parentPhone || '—'}</p>
                         <p className={`text-xs ${sharedChat(s) ? 'text-amber-600' : s.parentChatId ? 'text-sky-600' : 'text-slate-500'}`}>
                           {sharedChat(s)
-                            ? `⚠️ Umumiy chat (${chatCount[String(s.parentChatId)]} ta o‘quvchi)`
+                            ? `Umumiy chat (${chatCount[String(s.parentChatId)]} ta o‘quvchi)`
                             : s.parentChatId ? 'Telegram ulangan' : 'Telegram ulanmagan'}
                         </p>
                       </td>
