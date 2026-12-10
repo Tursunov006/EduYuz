@@ -504,6 +504,9 @@ export default function StudentsPage() {
                           {paidThisMonth(s) ? (
                             <span className="inline-flex items-center h-6 px-2.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700">
                               To‘lov qilindi
+                              {s.paidUntil && new Date(s.paidUntil) > new Date()
+                                ? ` (${new Date(s.paidUntil).toLocaleDateString('ru-RU')} gacha)`
+                                : ''}
                             </span>
                           ) : (
                             <span className="inline-flex items-center h-6 px-2.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600">
