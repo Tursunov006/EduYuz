@@ -129,6 +129,7 @@ export class PaymentsService {
     let count = 0;
     let skipped = 0;
     let totalCharged = 0;
+    const first = await this.firstAttendance(groups.map((g) => g.id));
 
     for (const group of groups) {
       const price = Number(group.course?.price || 0);
@@ -139,7 +140,10 @@ export class PaymentsService {
         if (!student || student.status !== 'active') continue;
 
         // Joriy to'lov davri (o'quvchi kelgan sanadan boshlab) va uning boshlanish oyi
-        const cycle = PaymentsService.currentCycle(item.joinedAt, now);
+        const cycle = PaymentsService.currentCycle(
+          PaymentsService.anchor(first, group.id, student.id, item.joinedAt),
+          now,
+        );
         const period = PaymentsService.periodKey(cycle.start);
         const monthStart = new Date(cycle.start.getFullYear(), cycle.start.getMonth(), 1);
         const monthEnd = new Date(cycle.start.getFullYear(), cycle.start.getMonth() + 1, 1);
@@ -166,6 +170,8 @@ export class PaymentsService {
             amount: { lt: 0 },
             OR: [
               { comment: { contains: marker } },
+              // Davr boshlangandan keyin shu guruh uchun yechilgan bo'lsa ham — shu davrniki
+              { comment: { contains: `[oylik:${group.id}:` }, paidAt: { gte: cycle.start } },
               // Eski formatdagi (markersiz) yozuvlar bilan ham mos kelishi uchun
               {
                 comment: `${group.name} guruhi uchun oylik to'lov yechildi`,
@@ -245,6 +251,24 @@ export class PaymentsService {
     return new Date(y, m, Math.min(base.getDate(), lastDay), base.getHours(), base.getMinutes());
   }
 
+  // To'lov davri boshlanishi: o'quvchi guruhda birinchi kelgan (davomat "keldi"/"kechikdi") kun.
+  // Davomat hali bo'lmasa — guruhga qo'shilgan sana. Kalit: `${groupId}:${studentId}`.
+  async firstAttendance(groupIds: string[]): Promise<Map<string, Date>> {
+    const map = new Map<string, Date>();
+    if (!groupIds.length || !(this.prisma as any).attendance?.groupBy) return map;
+    const rows = await this.prisma.attendance.groupBy({
+      by: ['groupId', 'studentId'],
+      where: { groupId: { in: groupIds }, status: { not: 'absent' } },
+      _min: { date: true },
+    });
+    for (const r of rows) if (r._min.date) map.set(`${r.groupId}:${r.studentId}`, r._min.date);
+    return map;
+  }
+
+  static anchor(first: Map<string, Date>, groupId: string, studentId: string, joinedAt: Date): Date {
+    return first.get(`${groupId}:${studentId}`) || joinedAt;
+  }
+
   // Hozir qaysi to'lov davri ichidamiz: [start, end)
   static currentCycle(joinedAt: Date, now: Date): { start: Date; end: Date } {
     let j = new Date(joinedAt);
@@ -276,6 +300,7 @@ export class PaymentsService {
     });
     let sent = 0;
     let skipped = 0;
+    const first = await this.firstAttendance([...new Set(rows.map((r) => r.groupId))]);
     for (const row of rows) {
       const { student, group } = row;
       const price = Number(group.course?.price || 0);
@@ -283,7 +308,10 @@ export class PaymentsService {
       const amount = Math.max(0, Math.round((price * (100 - discount)) / 100) - Math.max(0, Number(student.discountAmount || 0)));
       if (amount <= 0) continue;
 
-      const due = PaymentsService.currentCycle(row.joinedAt, now).end;
+      const due = PaymentsService.currentCycle(
+        PaymentsService.anchor(first, group.id, student.id, row.joinedAt),
+        now,
+      ).end;
       const daysLeft = (due.getTime() - now.getTime()) / 86400000;
       if (daysLeft > PaymentsService.DUE_REMIND_DAYS || daysLeft <= 0) continue;
 
