@@ -1,0 +1,14 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+# Imzolash kalitlari HECH QACHON repozitoriyga qo'shilmaydi
+*.jks
+*.keystore
+keystore.properties
