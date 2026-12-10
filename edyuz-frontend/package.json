@@ -1,5 +1,7 @@
 {
   "name": "edyuz-frontend",
+  "license": "MIT",
+  "author": "Ibrohim Tursunov",
   "version": "0.1.0",
   "private": true,
   "scripts": {

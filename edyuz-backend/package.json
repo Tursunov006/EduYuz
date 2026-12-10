@@ -2,9 +2,9 @@
   "name": "edyuz-backend",
   "version": "1.0.0",
   "description": "EdYuz - Ta'lim markazlari boshqaruvi uchun CRM/ERP backend tizimi",
-  "author": "EdYuz Team",
+  "author": "Ibrohim Tursunov",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "scripts": {
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\"",

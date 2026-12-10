@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Ibrohim Tursunov
+// EduYuz - Guruhlar xizmati: guruh CRUD, dars eslatmalari (Telegram) va xabarlar tarixi
+
 import {
   BadRequestException,
   ConflictException,

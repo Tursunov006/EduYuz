@@ -1,5 +1,9 @@
 'use client';
 
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Ibrohim Tursunov
+// EduYuz - Davomat jurnali sahifasi: o'quvchilar × dars kunlari jadvali
+
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ChevronLeft, ChevronRight, FileSpreadsheet } from 'lucide-react';

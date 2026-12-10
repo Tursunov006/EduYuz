@@ -98,3 +98,10 @@ Frontend ishga tushadi: `http://localhost:3000` (yoki `http://localhost:3001`)
 ## 👨‍💻 Muallif
 **Ibrohim Tursunov**  
 GitHub: [@Tursunov006](https://github.com/Tursunov006)
+
+---
+
+## Litsenziya
+
+**EduYuz** MIT litsenziyasi ostida tarqatiladi.
+(c) 2026 Ibrohim Tursunov. Batafsil: [LICENSE](LICENSE).
