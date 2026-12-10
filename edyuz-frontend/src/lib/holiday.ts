@@ -2,11 +2,11 @@
 
 import { useCallback, useSyncExternalStore } from 'react';
 
-// Yangi yil bezagi 15-dekabrdan 15-yanvargacha avtomatik yoqiladi, keyin o'zi yo'qoladi.
+// Yangi yil bezagi 1-dekabrdan 15-yanvargacha avtomatik yoqiladi, keyin o'zi yo'qoladi.
 export function isHolidaySeason(d = new Date()): boolean {
   const m = d.getMonth(); // 0 = yanvar
   const day = d.getDate();
-  return (m === 11 && day >= 15) || (m === 0 && day <= 15);
+  return (m === 11 && day >= 1) || (m === 0 && day <= 15);
 }
 
 export function daysToNewYear(d = new Date()): number {
