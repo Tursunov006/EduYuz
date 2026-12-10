@@ -1,3 +1,4 @@
+import { PaymentsService } from '../payments/payments.service';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { resolveJwtSecret } from '../../common/jwt-secret';
@@ -258,7 +259,7 @@ export class StudentsService {
   }
 
   async findAll(centerId?: string, search?: string) {
-    return this.prisma.student.findMany({
+    const students = await this.prisma.student.findMany({
       where: {
         ...(centerId && { centerId }),
         ...(search && {
@@ -281,6 +282,51 @@ export class StudentsService {
         },
       },
       orderBy: { createdAt: 'desc' },
+    });
+    return this.withPaidUntil(students);
+  }
+
+  // Har bir o'quvchi uchun joriy to'lov oyi qachongacha to'langan (guruhlar bo'yicha eng kechi).
+  // Guruh sahifasidagi hisob bilan bir xil: davr birinchi davomatdan (bo'lmasa qo'shilgan sanadan),
+  // shu davr uchun oylik yechilgan va balans manfiy bo'lmasa — davr tugash sanasi.
+  private async withPaidUntil<T extends { id: string; balance: any; groups: { groupId: string; joinedAt: Date }[] }>(
+    students: T[],
+  ): Promise<(T & { paidUntil: Date | null })[]> {
+    const ids = students.map((s) => s.id);
+    if (!ids.length) return students.map((s) => ({ ...s, paidUntil: null }));
+    const now = new Date();
+    const [charges, firstRows] = await Promise.all([
+      this.prisma.payment.findMany({
+        where: { studentId: { in: ids }, amount: { lt: 0 }, comment: { contains: '[oylik:' } },
+        select: { studentId: true, comment: true, paidAt: true },
+      }),
+      (this.prisma as any).attendance?.groupBy
+        ? this.prisma.attendance.groupBy({
+            by: ['groupId', 'studentId'],
+            where: { studentId: { in: ids }, status: { not: 'absent' } },
+            _min: { date: true },
+          })
+        : Promise.resolve([] as any[]),
+    ]);
+    const first = new Map<string, Date>(
+      (firstRows as any[]).map((r) => [`${r.groupId}:${r.studentId}`, r._min.date]),
+    );
+    return students.map((s) => {
+      let paidUntil: Date | null = null;
+      if (Number(s.balance) >= 0) {
+        for (const gs of s.groups || []) {
+          const cycle = PaymentsService.currentCycle(first.get(`${gs.groupId}:${s.id}`) || gs.joinedAt, now);
+          const marker = `[oylik:${gs.groupId}:${PaymentsService.periodKey(cycle.start)}]`;
+          const charged = charges.some(
+            (c) =>
+              c.studentId === s.id &&
+              (c.comment?.includes(marker) ||
+                (c.comment?.includes(`[oylik:${gs.groupId}:`) && c.paidAt >= cycle.start)),
+          );
+          if (charged && (!paidUntil || cycle.end > paidUntil)) paidUntil = cycle.end;
+        }
+      }
+      return { ...s, paidUntil };
     });
   }
 

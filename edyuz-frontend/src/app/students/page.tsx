@@ -292,7 +292,9 @@ export default function StudentsPage() {
   // Ro'yxatda faol va "Kelmagan" o'quvchilar turadi; faqat "Kursni tugatgan"lar Arxivga o'tadi
   const activeAll = students.filter((x) => x.status !== 'inactive');
   const byKind = activeAll.filter((x) => kindFilter === 'all' || directionOf(x) === kindFilter);
-  const paidThisMonth = (x: any) => (ledger[x.id]?.paidMonth || 0) > 0;
+  // Shu oyda to'lagan yoki to'langan oyi (davr) hali tugamagan bo'lsa — to'lov qilingan
+  const paidThisMonth = (x: any) =>
+    (ledger[x.id]?.paidMonth || 0) > 0 || (!!x.paidUntil && new Date(x.paidUntil) > new Date());
   const paidCount = byKind.filter(paidThisMonth).length;
   const unpaidCount = byKind.length - paidCount;
   const visibleStudents = byKind.filter((x) => payFilter === 'all' || (payFilter === 'paid') === paidThisMonth(x));
