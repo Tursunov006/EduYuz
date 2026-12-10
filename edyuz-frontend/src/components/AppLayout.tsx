@@ -6,6 +6,7 @@ import '@/lib/api';
 import Sidebar from '@/components/Sidebar';
 import Navbar from '@/components/Navbar';
 import SubscriptionModal from '@/components/SubscriptionModal';
+import { HolidayBanner, Snow } from '@/components/HolidayDecor';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { ThemeProvider } from '@/lib/theme/ThemeContext';
 import { SidebarProvider } from '@/lib/context/SidebarContext';
@@ -89,6 +90,8 @@ function InnerLayout({ children }: { children: React.ReactNode }) {
             style={{ minHeight: `calc(100vh / ${uiZoom})` }}
           >
             <Navbar />
+            <Snow />
+            <HolidayBanner />
             
             {/* Tariflar oynasi: tugma bosilganda yoki obuna to'xtatilgan (expired) bo'lsa ochiladi */}
             <SubscriptionModal
