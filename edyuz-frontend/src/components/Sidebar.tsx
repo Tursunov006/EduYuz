@@ -1,6 +1,7 @@
 'use client';
 
 import ZoomControl from '@/components/ZoomControl';
+import { HolidayToggle, SantaHat } from '@/components/HolidayDecor';
 import SecurityModal from '@/components/SecurityModal';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
@@ -35,7 +36,10 @@ const ROLE_LABELS: Record<string, string> = {
 function Brand() {
   return (
     <Link href="/" className="flex items-center gap-2.5 select-none">
-      <img src="/logo-icon-transparent.png" alt="EduYuz" className="w-11 h-11 object-contain shrink-0" />
+      <span className="relative shrink-0">
+        <img src="/logo-icon-transparent.png" alt="EduYuz" className="w-11 h-11 object-contain" />
+        <SantaHat />
+      </span>
       <span className="flex flex-col leading-none">
         <span className="text-xl font-bold tracking-tight text-slate-900">
           Edu<span className="text-blue-600">Yuz</span>
@@ -139,6 +143,7 @@ export default function Sidebar() {
       {/* Masshtab (faqat kompyuterda) */}
       <div className="hidden md:block px-5 pb-3">
         <ZoomControl className="w-full justify-between" />
+        <HolidayToggle />
       </div>
 
       {/* Foydalanuvchi va chiqish */}
