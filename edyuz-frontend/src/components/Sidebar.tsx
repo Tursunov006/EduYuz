@@ -1,7 +1,7 @@
 'use client';
 
 import ZoomControl from '@/components/ZoomControl';
-import { HolidayToggle, SantaHat } from '@/components/HolidayDecor';
+import { SantaHat } from '@/components/HolidayDecor';
 import SecurityModal from '@/components/SecurityModal';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
@@ -143,7 +143,6 @@ export default function Sidebar() {
       {/* Masshtab (faqat kompyuterda) */}
       <div className="hidden md:block px-5 pb-3">
         <ZoomControl className="w-full justify-between" />
-        <HolidayToggle />
       </div>
 
       {/* Foydalanuvchi va chiqish */}
