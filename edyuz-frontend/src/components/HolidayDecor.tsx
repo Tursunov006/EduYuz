@@ -71,20 +71,3 @@ export function SantaHat() {
     </svg>
   );
 }
-
-/** Sidebar pastidagi "Bayram dizayni" tugmasi (faqat mavsum ichida ko'rinadi). */
-export function HolidayToggle() {
-  const { season, on, toggle } = useHoliday();
-  if (!season) return null;
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-pressed={on}
-      className="mt-2 flex w-full items-center justify-between rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50"
-    >
-      <span>🎄 Bayram dizayni</span>
-      <span className={on ? 'font-semibold text-emerald-600' : 'text-slate-400'}>{on ? 'Yoqilgan' : 'O‘chiq'}</span>
-    </button>
-  );
-}
