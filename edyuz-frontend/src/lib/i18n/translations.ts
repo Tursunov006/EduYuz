@@ -8,7 +8,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'nav.dashboard': 'Boshqaruv paneli',
     'nav.announcements': 'E‘lonlar',
     'nav.students': 'O‘quvchilar',
-    'nav.groups': 'Guruhlar va jadval',
+    'nav.groups': 'Guruhlar',
     'nav.teachers': 'O‘qituvchilar',
     'nav.attendance': 'Davomat',
     'nav.payments': 'Moliya va kassa',

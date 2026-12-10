@@ -401,7 +401,7 @@ export default function ArchivePage() {
             text={
               q
                 ? `«${search}» bo‘yicha guruh topilmadi`
-                : 'Kursi tugagan guruhlarni «Guruhlar va jadval» sahifasidagi «Arxivga olish» tugmasi bilan shu yerga o‘tkazing'
+                : 'Kursi tugagan guruhlarni «Guruhlar» sahifasidagi «Arxivga olish» tugmasi bilan shu yerga o‘tkazing'
             }
             link={{ href: '/groups', label: 'Guruhlarga o‘tish' }}
           />

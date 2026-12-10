@@ -494,7 +494,7 @@ export default function GroupsPage() {
 
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="space-y-1.5">
-            <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 leading-tight">Guruhlar va jadval</h1>
+            <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 leading-tight">Guruhlar</h1>
             <p className="text-slate-500 text-xs sm:text-sm">
               Barcha guruhlar va haftalik dars jadvali
             </p>

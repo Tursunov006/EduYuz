@@ -18,7 +18,7 @@ const items = [
   { name: 'Lidlar', href: '/leads' },
   { name: 'Dars jadvali', href: '/schedule' },
   { name: 'O‘quvchilar', href: '/students' },
-  { name: 'Guruhlar va jadval', href: '/groups' },
+  { name: 'Guruhlar', href: '/groups' },
   { name: 'O‘qituvchilar', href: '/teachers' },
   { name: 'Davomat', href: '/attendance', exact: true },
   { name: 'Davomat jurnali', href: '/attendance/journal' },
