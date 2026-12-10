@@ -50,6 +50,19 @@ describe("To'lov oyi o'quvchi kelgan sanadan", () => {
     jest.useRealTimers();
   });
 
+  it("davr birinchi kelgan kundan (davomat) boshlanadi: 23-noyabr kelgan, 25-noyabr qo'shilgan", async () => {
+    jest.useFakeTimers().setSystemTime(D('2026-12-24'));
+    const { svc, prisma, created } = build(D('2026-11-25'));
+    prisma.attendance = {
+      groupBy: jest.fn().mockResolvedValue([{ groupId: 'g1', studentId: 's', _min: { date: D('2026-11-23') } }]),
+    };
+    await svc.chargeMonthly('c');
+    // 23.12 dan yangi davr: 24-dekabrda yechiladi (25-dekabrni kutmaydi)
+    expect(created[0].comment).toContain('[oylik:g1:2026-12]');
+    expect(prisma.payment.findFirst.mock.calls[0][0].where.OR[1].paidAt.gte).toEqual(D('2026-12-23'));
+    jest.useRealTimers();
+  });
+
   describe('remindUpcomingPayments', () => {
     const mk = (joinedAt: Date, already: any = null, chat: any = 1n) => {
       const logs: any[] = [];

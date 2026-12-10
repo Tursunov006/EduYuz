@@ -280,12 +280,21 @@ export class GroupsService {
         amount: { lt: 0 },
         comment: { contains: `[oylik:${group.id}:` },
       },
-      select: { studentId: true, comment: true },
+      select: { studentId: true, comment: true, paidAt: true },
     });
+    const firstRows = await this.prisma.attendance.groupBy({
+      by: ['studentId'],
+      where: { groupId: group.id, status: { not: 'absent' } },
+      _min: { date: true },
+    });
+    const first = new Map(firstRows.map((r) => [r.studentId, r._min.date]));
     const students = group.students.map((gs) => {
-      const cycle = PaymentsService.currentCycle(gs.joinedAt, now);
+      // To'lov oyi birinchi kelgan kundan (davomat), bo'lmasa qo'shilgan sanadan
+      const cycle = PaymentsService.currentCycle(first.get(gs.studentId) || gs.joinedAt, now);
       const marker = `[oylik:${group.id}:${PaymentsService.periodKey(cycle.start)}]`;
-      const charged = charges.some((c) => c.studentId === gs.studentId && c.comment?.includes(marker));
+      const charged = charges.some(
+        (c) => c.studentId === gs.studentId && (c.comment?.includes(marker) || c.paidAt >= cycle.start),
+      );
       const paidUntil = charged && Number(gs.student.balance) >= 0 ? cycle.end : null;
       return { ...gs, paidUntil };
     });
