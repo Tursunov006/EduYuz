@@ -92,19 +92,18 @@ input[type='number'] {
 /* Yangi yil bezagi: yengil qor */
 .holiday-flake {
   position: absolute;
-  top: -10px;
-  border-radius: 9999px;
-  background: #fff;
-  opacity: 0.7;
-  box-shadow: 0 0 2px rgba(100, 116, 139, 0.45);
+  top: -24px;
+  line-height: 1;
+  color: #93c5fd;
+  opacity: 0.85;
+  text-shadow: 0 0 2px rgba(59, 130, 246, 0.35);
   animation-name: holiday-fall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
 @keyframes holiday-fall {
   to {
-    transform: translate(var(--drift, 0px), 230px);
-    opacity: 0;
+    transform: translate(var(--drift, 0px), 105vh) rotate(180deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
