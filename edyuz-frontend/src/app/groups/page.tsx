@@ -531,17 +531,6 @@ export default function GroupsPage() {
             <BookOpen size={16} />
             <span>Barcha Guruhlar ({filteredGroups.length})</span>
           </button>
-          <button
-            onClick={() => setActiveTab('timetable')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-              activeTab === 'timetable'
-                ? 'text-white shadow-sm bg-indigo-600'
-                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <Calendar size={16} />
-            <span>Dars jadvali</span>
-          </button>
         </div>
 
         <div className="relative flex-1 max-w-md">
