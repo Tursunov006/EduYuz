@@ -283,7 +283,14 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
                           </span>
                         </td>
                         <td className={`py-4 px-4 font-semibold ${Number(st.balance) < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                          {Number(st.balance).toLocaleString()} so'm
+                          {item.paidUntil && Number(st.balance) === 0
+                            ? `✅ To'langan (${new Date(item.paidUntil).toLocaleDateString('ru-RU')} gacha)`
+                            : `${Number(st.balance).toLocaleString()} so'm`}
+                          {item.paidUntil && Number(st.balance) > 0 && (
+                            <span className="block text-xs font-normal text-slate-500">
+                              To'langan: {new Date(item.paidUntil).toLocaleDateString('ru-RU')} gacha
+                            </span>
+                          )}
                         </td>
                         <td className="py-4 px-4 text-slate-500">
                           {new Date(item.joinedAt).toLocaleDateString()}
