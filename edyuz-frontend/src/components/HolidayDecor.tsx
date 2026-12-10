@@ -64,7 +64,7 @@ export function SantaHat() {
   const { on } = useHoliday();
   if (!on) return null;
   return (
-    <svg aria-hidden viewBox="0 0 40 30" className="pointer-events-none absolute -top-2 -left-1 h-5 w-7 -rotate-12">
+    <svg aria-hidden viewBox="0 0 40 30" className="pointer-events-none absolute -top-[17px] left-[6px] h-[26px] w-[34px] rotate-[8deg]">
       <path d="M4 24 C6 8 18 2 30 6 C26 10 26 16 30 24 Z" fill="#dc2626" />
       <rect x="2" y="21" width="30" height="7" rx="3.5" fill="#fff" />
       <circle cx="31" cy="6" r="4" fill="#fff" />
