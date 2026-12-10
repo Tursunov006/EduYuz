@@ -122,11 +122,9 @@ export class PaymentsService {
       },
     });
 
-    // Joriy oy chegaralari — bir oyda bir guruh uchun bir martadan ortiq yechilmasligi uchun
+    // Har bir o'quvchining to'lov oyi o'zi guruhga qo'shilgan sanadan hisoblanadi:
+    // 25-noyabrda kelgan bo'lsa, 25-noyabr–25-dekabr bir oy, keyingisi 25-dekabrdan.
     const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const period = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
     let count = 0;
     let skipped = 0;
@@ -136,13 +134,18 @@ export class PaymentsService {
       const price = Number(group.course?.price || 0);
       if (price <= 0 || !group.students) continue;
 
-      // Izoh qat'iy formatda: guruh ID si orqali takroriy yechishni aniqlaymiz
-      const marker = `[oylik:${group.id}:${period}]`;
-      const comment = `${group.name} guruhi uchun oylik to'lov yechildi ${marker}`;
-
       for (const item of group.students) {
         const student = item.student;
         if (!student || student.status !== 'active') continue;
+
+        // Joriy to'lov davri (o'quvchi kelgan sanadan boshlab) va uning boshlanish oyi
+        const cycle = PaymentsService.currentCycle(item.joinedAt, now);
+        const period = PaymentsService.periodKey(cycle.start);
+        const monthStart = new Date(cycle.start.getFullYear(), cycle.start.getMonth(), 1);
+        const monthEnd = new Date(cycle.start.getFullYear(), cycle.start.getMonth() + 1, 1);
+        // Izoh qat'iy formatda: guruh ID si va davr oyi orqali takroriy yechishni aniqlaymiz
+        const marker = `[oylik:${group.id}:${period}]`;
+        const comment = `${group.name} guruhi uchun oylik to'lov yechildi ${marker}`;
 
         // O'quvchining shaxsiy chegirmasi (foiz) hisobga olinadi
         const discount = Math.min(100, Math.max(0, Number(student.discount || 0)));
@@ -161,11 +164,13 @@ export class PaymentsService {
           where: {
             studentId: student.id,
             amount: { lt: 0 },
-            paidAt: { gte: monthStart, lt: monthEnd },
             OR: [
               { comment: { contains: marker } },
               // Eski formatdagi (markersiz) yozuvlar bilan ham mos kelishi uchun
-              { comment: `${group.name} guruhi uchun oylik to'lov yechildi` },
+              {
+                comment: `${group.name} guruhi uchun oylik to'lov yechildi`,
+                paidAt: { gte: monthStart, lt: monthEnd },
+              },
             ],
           },
           select: { id: true },
@@ -228,8 +233,105 @@ export class PaymentsService {
       totalCharged,
       message:
         `${count} ta o'quvchidan jami ${totalCharged.toLocaleString()} so'm oylik to'lov yechildi` +
-        (skipped > 0 ? ` (${skipped} ta o'quvchidan bu oy uchun avval yechilgan — o'tkazib yuborildi)` : ''),
+        (skipped > 0 ? ` (${skipped} ta o'quvchidan joriy to'lov oyi uchun avval yechilgan — o'tkazib yuborildi)` : ''),
     };
+  }
+
+  // joinedAt sanasiga n oy qo'shadi; oy oxiri bo'lsa qisqa oyga moslashadi (31-yanvar -> 28-fevral)
+  static addMonths(base: Date, n: number): Date {
+    const y = base.getFullYear();
+    const m = base.getMonth() + n;
+    const lastDay = new Date(y, m + 1, 0).getDate();
+    return new Date(y, m, Math.min(base.getDate(), lastDay), base.getHours(), base.getMinutes());
+  }
+
+  // Hozir qaysi to'lov davri ichidamiz: [start, end)
+  static currentCycle(joinedAt: Date, now: Date): { start: Date; end: Date } {
+    let j = new Date(joinedAt);
+    // Qo'shilgan sana noma'lum bo'lsa — eski usul: kalendar oyi
+    if (!joinedAt || isNaN(j.getTime())) j = new Date(now.getFullYear(), now.getMonth(), 1);
+    if (now < j) return { start: j, end: PaymentsService.addMonths(j, 1) };
+    let k = (now.getFullYear() - j.getFullYear()) * 12 + (now.getMonth() - j.getMonth());
+    while (k > 0 && PaymentsService.addMonths(j, k) > now) k--;
+    while (PaymentsService.addMonths(j, k + 1) <= now) k++;
+    return { start: PaymentsService.addMonths(j, k), end: PaymentsService.addMonths(j, k + 1) };
+  }
+
+  static periodKey(d: Date): string {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  static fmtDate(d: Date): string {
+    return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+  }
+
+  // Keyingi oy to'lovi muddatidan 7 kun oldin ota-onaga eslatma (kuniga bir marta cron chaqiradi).
+  // Har bir to'lov davri uchun bitta eslatma; Telegram ulanmagan bo'lsa SMS (sozlangan bo'lsa).
+  static readonly DUE_REMIND_DAYS = 7;
+
+  async remindUpcomingPayments(now: Date = new Date()) {
+    const rows = await this.prisma.groupStudent.findMany({
+      where: { group: { archivedAt: null }, student: { status: 'active' } },
+      include: { student: true, group: { include: { course: true } } },
+    });
+    let sent = 0;
+    let skipped = 0;
+    for (const row of rows) {
+      const { student, group } = row;
+      const price = Number(group.course?.price || 0);
+      const discount = Math.min(100, Math.max(0, Number(student.discount || 0)));
+      const amount = Math.max(0, Math.round((price * (100 - discount)) / 100) - Math.max(0, Number(student.discountAmount || 0)));
+      if (amount <= 0) continue;
+
+      const due = PaymentsService.currentCycle(row.joinedAt, now).end;
+      const daysLeft = (due.getTime() - now.getTime()) / 86400000;
+      if (daysLeft > PaymentsService.DUE_REMIND_DAYS || daysLeft <= 0) continue;
+
+      // Shu davr uchun eslatma avval yuborilganmi
+      const already = await this.prisma.notificationLog.findFirst({
+        where: {
+          studentId: student.id,
+          groupId: group.id,
+          kind: 'payment_due',
+          createdAt: { gte: new Date(due.getTime() - 20 * 86400000) },
+        },
+        select: { id: true },
+      });
+      if (already) {
+        skipped++;
+        continue;
+      }
+
+      const sum = String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+      const text =
+        `Hurmatli ota-ona! ${student.fullName}ning "${group.name}" guruhidagi to'langan oyi ` +
+        `${PaymentsService.fmtDate(due)} da tugaydi. Keyingi oy uchun ${sum} so'm to'lovni ` +
+        `${PaymentsService.fmtDate(due)} gacha amalga oshirishingizni so'raymiz.`;
+
+      let status = 'no_telegram';
+      if (student.parentChatId) {
+        const ok = await this.telegramService.sendMessage(student.parentChatId, text).catch(() => false);
+        status = ok ? 'sent' : 'failed';
+      } else if (student.parentPhone && this.smsService.isConfigured()) {
+        const r = await this.smsService
+          .sendSms(student.parentPhone, `EduYuz: ${text}`)
+          .catch(() => ({ success: false }));
+        status = r.success ? 'sms_sent' : 'sms_failed';
+      }
+      await this.prisma.notificationLog.create({
+        data: {
+          centerId: group.centerId,
+          groupId: group.id,
+          studentId: student.id,
+          studentName: student.fullName,
+          kind: 'payment_due',
+          source: 'auto',
+          status,
+        },
+      });
+      if (status === 'sent' || status === 'sms_sent') sent++;
+    }
+    return { checked: rows.length, sent, skipped };
   }
 
   async findAll(studentId?: string, centerId?: string) {

@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { RoleType } from '@prisma/client';
 import { GroupsService } from './groups.service';
+import { PaymentsService } from '../payments/payments.service';
 import { CreateGroupDto } from './dto/create-group.dto';
 import { UpdateGroupDto } from './dto/update-group.dto';
 import { AddStudentToGroupDto } from './dto/add-student.dto';
@@ -23,14 +24,23 @@ export class GroupsController {
   constructor(
     private readonly groupsService: GroupsService,
     private readonly access: AccessService,
+    private readonly payments: PaymentsService,
   ) {}
 
   // Supabase cron har 5 daqiqada chaqiradi. Ochiq, lekin zararsiz: faqat vaqti kelgan
   // guruhlarga kuniga bir marta yuboradi, takroriy chaqiruv hech narsa qilmaydi.
   @Public()
   @Post('cron/lesson-start')
-  cronLessonStart() {
-    return this.groupsService.autoNotifyLessonStarts();
+  async cronLessonStart() {
+    const lessons = await this.groupsService.autoNotifyLessonStarts();
+    // Kuniga bir marta (Toshkent 10:00–10:14): to'lov muddatiga 7 kun qolganlarga eslatma.
+    // Takroriy chaqiruvlar xavfsiz — har davr uchun eslatma bir marta yoziladi.
+    const tk = new Date(Date.now() + 5 * 60 * 60 * 1000);
+    const paymentDue =
+      tk.getUTCHours() === 10 && tk.getUTCMinutes() < 15
+        ? await this.payments.remindUpcomingPayments().catch(() => null)
+        : null;
+    return { ...lessons, paymentDue };
   }
 
   @Roles(RoleType.admin)
