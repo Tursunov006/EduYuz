@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SmsService } from '../sms/sms.service';
 import { TelegramService } from '../telegram/telegram.service';
 import { CreateGroupDto } from './dto/create-group.dto';
 import { UpdateGroupDto } from './dto/update-group.dto';
@@ -15,7 +16,11 @@ export class GroupsService {
   constructor(
     private prisma: PrismaService,
     private telegram: TelegramService,
+    private sms?: SmsService,
   ) {}
+
+  // Bitta Telegram chatga shundan ko'p faol o'quvchi ulangan bo'lsa, u ota-onaning shaxsiy chati emas (umumiy chat)
+  static readonly SHARED_CHAT_LIMIT = 3;
 
   async create(dto: CreateGroupDto, creatorId: string) {
     // Markaz controller'da foydalanuvchi tokenidan aniqlanadi.
@@ -106,8 +111,8 @@ export class GroupsService {
     });
   }
 
-  // "Dars boshlanyapti" xabari: guruhdagi faol o'quvchilarning Telegram botga ulangan ota-onalariga yuboriladi.
-  // Telegramga ulanmaganlarga hech narsa ketmaydi (ular natijada alohida sanaladi).
+  // "Dars boshlanyapti" xabari guruhdagi har bir faol o'quvchining ota-onasiga yuboriladi:
+  // o'z Telegram chati ulangan bo'lsa — Telegram, aks holda (ulanmagan yoki umumiy chat) — SMS (Eskiz sozlangan bo'lsa).
   async notifyLessonStart(groupId: string, source: 'auto' | 'manual' = 'manual', reminder = false) {
     const group = await this.prisma.group.findUnique({
       where: { id: groupId },
@@ -120,13 +125,37 @@ export class GroupsService {
     let sent = 0;
     let failed = 0;
     let noTelegram = 0;
+    let smsSent = 0;
     const seen = new Set<string>();
+
+    // Umumiy chatlar: bir chatga SHARED_CHAT_LIMIT dan ko'p faol o'quvchi ulangan
+    const chatIds = [...new Set(active.map((st) => st.parentChatId).filter((c): c is bigint => c != null))];
+    const shared = new Set<string>();
+    if (chatIds.length) {
+      const counts = await this.prisma.student
+        .groupBy({ by: ['parentChatId'], where: { parentChatId: { in: chatIds }, status: 'active' }, _count: { _all: true } })
+        .catch(() => [] as any[]);
+      for (const c of counts as any[]) if (c._count._all > GroupsService.SHARED_CHAT_LIMIT) shared.add(String(c.parentChatId));
+    }
+    const smsOn = !!this.sms?.isConfigured();
 
     const logs: { studentId: string; studentName: string; status: string }[] = [];
     for (const st of active) {
-      if (!st.parentChatId) {
-        noTelegram++;
-        logs.push({ studentId: st.id, studentName: st.fullName, status: 'no_telegram' });
+      const isShared = !!st.parentChatId && shared.has(String(st.parentChatId));
+      // Umumiy chatdagilar SMS ishlasagina SMS'ga o'tadi; aks holda avvalgidek umumiy chatga ketadi
+      if (!st.parentChatId || (isShared && smsOn && st.parentPhone)) {
+        if (smsOn && st.parentPhone) {
+          const smsText = reminder
+            ? `EduYuz: Farzandingiz ${st.fullName}ning ${group.name} guruhi darsi bugun soat ${group.startTime} da boshlanadi.`
+            : `EduYuz: Farzandingiz ${st.fullName}ning ${group.name} guruhi darsi ${group.startTime} da boshlanadi.`;
+          const r = await this.sms!.sendSms(st.parentPhone, smsText).catch(() => ({ success: false }));
+          if (r.success) smsSent++;
+          else failed++;
+          logs.push({ studentId: st.id, studentName: st.fullName, status: r.success ? 'sms_sent' : 'sms_failed' });
+        } else {
+          noTelegram++;
+          logs.push({ studentId: st.id, studentName: st.fullName, status: 'no_telegram' });
+        }
         continue;
       }
       const text = reminder
@@ -153,13 +182,14 @@ export class GroupsService {
     }
 
     return {
-      sent,
+      sent: sent + smsSent,
+      smsSent,
       failed,
       noTelegram,
       total: active.length,
       message:
-        sent > 0
-          ? `${sent} ta ota-onaga xabar yuborildi` + (noTelegram ? `, ${noTelegram} tasi Telegram'ga ulanmagan` : '')
+        sent + smsSent > 0
+          ? `${sent + smsSent} ta ota-onaga xabar yuborildi` + (smsSent ? ` (${smsSent} tasi SMS)` : '') + (noTelegram ? `, ${noTelegram} tasiga yetmadi` : '')
           : active.length === 0
             ? "Guruhda faol o'quvchi yo'q"
             : "Xabar yuborilmadi: ota-onalar Telegram botga ulanmagan",

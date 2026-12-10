@@ -1238,9 +1238,9 @@ export default function GroupsPage() {
                         </p>
                       </div>
                       <span className={`shrink-0 inline-flex items-center h-6 px-2.5 rounded-full text-xs font-medium ${
-                        r.status === 'sent' ? 'bg-emerald-50 text-emerald-600' : r.status === 'failed' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'
+                        r.status === 'sent' || r.status === 'sms_sent' ? 'bg-emerald-50 text-emerald-600' : r.status === 'failed' || r.status === 'sms_failed' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'
                       }`}>
-                        {r.status === 'sent' ? 'Yetib bordi' : r.status === 'failed' ? 'Xato' : 'Telegram’ga ulanmagan'}
+                        {r.status === 'sent' ? 'Yetib bordi' : r.status === 'sms_sent' ? 'SMS yuborildi' : r.status === 'sms_failed' ? 'SMS xato' : r.status === 'failed' ? 'Xato' : 'Telegram’ga ulanmagan'}
                       </span>
                     </li>
                   ))}
