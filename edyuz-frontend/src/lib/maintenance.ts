@@ -6,6 +6,6 @@
 export const MAINTENANCE = {
   on: false,
   until: '22:00', // Toshkent vaqti (qo'lda rejim uchun)
-  endsAt: '2026-12-16T04:00:00+05:00',
-  endsAtLabel: '16-dekabr, soat 04:00',
+  endsAt: '2026-12-15T00:00:00+05:00',
+  endsAtLabel: '15-dekabr, soat 00:00',
 };
