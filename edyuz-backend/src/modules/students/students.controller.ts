@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
@@ -18,6 +19,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AccessService, AuthUser } from '../../common/access/access.service';
 import { TelegramService } from '../telegram/telegram.service';
+import { PortalAccessService } from '../../common/portal/portal-access.service';
 
 @Controller('students')
 export class StudentsController {
@@ -25,6 +27,7 @@ export class StudentsController {
     private readonly studentsService: StudentsService,
     private readonly access: AccessService,
     private readonly telegram: TelegramService,
+    private readonly portal: PortalAccessService,
   ) {}
 
   @Roles(RoleType.admin)
@@ -94,11 +97,17 @@ export class StudentsController {
   // Anonim so'rovga faqat portal uchun kerakli maydonlar qaytariladi.
   @Public()
   @Get(':id')
-  async findOne(@Param('id') id: string, @CurrentUser() user?: AuthUser) {
+  async findOne(
+    @Param('id') id: string,
+    @CurrentUser() user?: AuthUser,
+    @Headers(PortalAccessService.HEADER) portalToken?: string,
+  ) {
     if (user) {
       await this.access.student(user, id);
       return this.studentsService.findOne(id);
     }
+    // Anonim (portal): faqat shu o'quvchi uchun imzolangan token bilan
+    this.portal.assertStudent(portalToken, id);
     return this.studentsService.findOnePublic(id);
   }
 

@@ -1,9 +1,10 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { createHash, timingSafeEqual } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
 import { parseStaffLinkToken } from '../auth/staff-link.util';
+import { PortalAccessService } from '../../common/portal/portal-access.service';
 
 @Injectable()
 export class TelegramService implements OnModuleInit {
@@ -18,6 +19,7 @@ export class TelegramService implements OnModuleInit {
     private configService: ConfigService,
     private prisma: PrismaService,
     private aiService: AiService,
+    @Optional() private portalAccess?: PortalAccessService,
   ) {}
 
   // Botning @nomi: TELEGRAM_BOT_USERNAME berilgan bo'lsa o'sha, bo'lmasa Telegramning getMe javobidan.
@@ -619,7 +621,11 @@ Iltimos, o'quv markazi kassasiga yoki Click/Payme orqali to'lovni amalga oshiris
         );
         return;
       }
-      const studentQuery = `?studentId=${linked.id}`;
+      // Havolaga shu o'quvchi uchun imzolangan portal tokeni qo'shiladi:
+      // portal API'lari endi tokensiz (faqat UUID bilan) ma'lumot bermaydi.
+      const portalToken = this.portalAccess?.sign(linked.id);
+      const studentQuery =
+        `?studentId=${linked.id}` + (portalToken ? `&t=${encodeURIComponent(portalToken)}` : '');
       const inlineButtons = webAppUrl.startsWith('https://')
         ? {
             inline_keyboard: [

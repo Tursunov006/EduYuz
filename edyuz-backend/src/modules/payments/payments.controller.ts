@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
@@ -17,12 +18,14 @@ import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AccessService, AuthUser } from '../../common/access/access.service';
+import { PortalAccessService } from '../../common/portal/portal-access.service';
 
 @Controller('payments')
 export class PaymentsController {
   constructor(
     private readonly paymentsService: PaymentsService,
     private readonly access: AccessService,
+    private readonly portal: PortalAccessService,
   ) {}
 
   // To'lov qabul qilish — faqat admin (kassa). Avval bu endpoint ochiq edi va
@@ -46,11 +49,16 @@ export class PaymentsController {
   // Xodim: o'z markazi to'lovlari. Anonim (portal): faqat ko'rsatilgan o'quvchining to'lovlari.
   @Public()
   @Get()
-  async findAll(@CurrentUser() user?: AuthUser, @Query('studentId') studentId?: string) {
+  async findAll(
+    @CurrentUser() user?: AuthUser,
+    @Query('studentId') studentId?: string,
+    @Headers(PortalAccessService.HEADER) portalToken?: string,
+  ) {
     if (!user) {
       if (!studentId) {
         throw new BadRequestException('studentId kiritilishi shart');
       }
+      this.portal.assertStudent(portalToken, studentId);
       return this.paymentsService.findAll(studentId);
     }
     if (studentId) await this.access.student(user, studentId);
@@ -121,7 +129,14 @@ export class PaymentsController {
 
   @Public()
   @Post('atmos/create-invoice')
-  createAtmosInvoice(@Body() body: { studentId: string; amount: number }) {
+  async createAtmosInvoice(
+    @Body() body: { studentId: string; amount: number },
+    @CurrentUser() user?: AuthUser,
+    @Headers(PortalAccessService.HEADER) portalToken?: string,
+  ) {
+    // Hisob-faktura faqat o'z markazi xodimi yoki portal tokeni egasi (o'quvchi/ota-ona) uchun
+    if (user) await this.access.student(user, body?.studentId);
+    else this.portal.assertStudent(portalToken, body?.studentId);
     return this.paymentsService.createAtmosInvoice(body?.studentId, Number(body?.amount));
   }
 

@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   Post,
   Query,
@@ -12,12 +13,14 @@ import { MarkAttendanceDto } from './dto/mark-attendance.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { AccessService, AuthUser } from '../../common/access/access.service';
+import { PortalAccessService } from '../../common/portal/portal-access.service';
 
 @Controller('attendance')
 export class AttendanceController {
   constructor(
     private readonly attendanceService: AttendanceService,
     private readonly access: AccessService,
+    private readonly portal: PortalAccessService,
   ) {}
 
   @Post('face-scan')
@@ -61,8 +64,10 @@ export class AttendanceController {
   async getStudentAttendance(
     @Param('studentId') studentId: string,
     @CurrentUser() user?: AuthUser,
+    @Headers(PortalAccessService.HEADER) portalToken?: string,
   ) {
     if (user) await this.access.student(user, studentId);
+    else this.portal.assertStudent(portalToken, studentId);
     return this.attendanceService.getStudentAttendance(studentId);
   }
 }
