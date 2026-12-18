@@ -30,8 +30,8 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app
-      SHADOW_URL: postgresql://postgres:postgres@localhost:5432/shadow
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/app
+      SHADOW_URL: postgresql://postgres:postgres@127.0.0.1:5432/shadow
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,7 +42,7 @@ jobs:
       - run: npm ci
       - name: Test bazalarini yaratish
         run: |
-          PGPASSWORD=postgres psql -h localhost -U postgres -c 'CREATE DATABASE app' -c 'CREATE DATABASE shadow'
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -c 'CREATE DATABASE app' -c 'CREATE DATABASE shadow'
       - name: Sxemaning to'liq SQL'i (ma'lumot uchun, artifact)
         run: npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > full-schema.sql
       - uses: actions/upload-artifact@v4
