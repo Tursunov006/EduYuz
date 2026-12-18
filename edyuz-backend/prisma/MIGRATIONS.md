@@ -50,4 +50,5 @@ Docker server ishga tushmaydi — ma'lumotga zarar yetmaydi, lekin sayt yangilan
 6. **Render:** xizmat sozlamalarida (Settings → Build & Deploy) start/build buyrug'ida `prisma db push`
    bo'lsa, uni `prisma migrate deploy` ga almashtiring. Uy serveri Docker image'i va Vercel bu PR bilan yangilanadi.
 
-`_prisma_migrations` jadvalida eski `20260905151919_init` yozuvi bo'lsa — tegmang, u zararsiz.
+Eslatma: eski `20260905151919_init` migratsiyasi MySQL davridan qolgan edi (`migration_lock.toml` ham `mysql` edi),
+production PostgreSQL bazasiga hech qachon qo'llanmagan. U o'chirildi va o'rniga joriy sxemadan yaratilgan `0_init` qo'yildi.
