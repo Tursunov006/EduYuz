@@ -1,0 +1,33 @@
+# VAQTINCHALIK: boshlang'ich (baseline) migratsiyani schema.prisma'dan yaratib, shu branch'ga commit qiladi.
+# Ish tugagach bu fayl o'chiriladi.
+name: tmp baseline
+on:
+  push:
+    branches: [infra/prisma-migrations]
+    paths: ['.github/workflows/tmp-baseline.yml']
+permissions:
+  contents: write
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: edyuz-backend
+    env:
+      DATABASE_URL: postgresql://u:p@localhost:5432/x
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: infra/prisma-migrations
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: |
+          mkdir -p prisma/migrations/0_init
+          npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > prisma/migrations/0_init/migration.sql
+          git rm -rq prisma/migrations/20260905151919_init
+          git rm -q ../.github/workflows/tmp-baseline.yml
+          git add prisma/migrations/0_init/migration.sql
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Prisma: joriy schema.prisma'dan boshlang'ich migratsiya (0_init)"
+          git push
