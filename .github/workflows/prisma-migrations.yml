@@ -40,6 +40,9 @@ jobs:
           cache: npm
           cache-dependency-path: edyuz-backend/package-lock.json
       - run: npm ci
+      - name: Test bazalarini yaratish
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -c 'CREATE DATABASE app' -c 'CREATE DATABASE shadow'
       - name: Sxemaning to'liq SQL'i (ma'lumot uchun, artifact)
         run: npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > full-schema.sql
       - uses: actions/upload-artifact@v4
@@ -52,7 +55,8 @@ jobs:
             --from-migrations prisma/migrations \
             --to-schema-datamodel prisma/schema.prisma \
             --shadow-database-url "$SHADOW_URL" \
-            --script --exit-code > drift.sql || code=$?
+            --script --exit-code > drift.sql 2> drift.err || code=$?
+          if [ -s drift.err ]; then while IFS= read -r l; do echo "::warning::$l"; done < drift.err; fi
           if [ "${code:-0}" = "2" ]; then
             echo "::error::schema.prisma va prisma/migrations mos emas. Yetishmayotgan o'zgarishlar:"
             cat drift.sql
