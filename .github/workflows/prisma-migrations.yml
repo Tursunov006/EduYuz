@@ -31,7 +31,6 @@ jobs:
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/app
-      SHADOW_URL: postgresql://postgres:postgres@127.0.0.1:5432/shadow
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,36 +39,22 @@ jobs:
           cache: npm
           cache-dependency-path: edyuz-backend/package-lock.json
       - run: npm ci
-      - name: Test bazalarini yaratish
+      - name: Test bazasini yaratish
         run: |
-          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -c 'CREATE DATABASE app' -c 'CREATE DATABASE shadow'
-      - name: DEBUG ulanish
-        continue-on-error: true
-        run: |
-          for u in "postgresql://postgres:postgres@127.0.0.1:5432/shadow" "postgresql://postgres:postgres@127.0.0.1:5432/shadow?sslmode=disable" "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"; do
-            if npx prisma migrate diff --from-url "$u" --to-empty --script > /dev/null 2> e.txt; then echo "::warning::OK $u"; else echo "::warning::FAIL $u :: $(tr '\n' ' ' < e.txt | cut -c1-300)"; fi
-          done
-          echo "::warning::node $(node -v) prisma $(npx prisma -v | tr '\n' ' ' | cut -c1-250)"
-      - name: Sxemaning to'liq SQL'i (ma'lumot uchun, artifact)
-        run: npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > full-schema.sql
-      - uses: actions/upload-artifact@v4
-        with:
-          name: full-schema-sql
-          path: edyuz-backend/full-schema.sql
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -c 'CREATE DATABASE app'
+      - name: Migratsiyalarni toza bazaga qo'llash
+        run: npx prisma migrate deploy
       - name: Migratsiyalar sxemaga mos kelishini tekshirish
         run: |
+          # Migratsiyalar qo'llangan baza bilan schema.prisma solishtiriladi
           npx prisma migrate diff \
-            --from-migrations prisma/migrations \
+            --from-url "$DATABASE_URL" \
             --to-schema-datamodel prisma/schema.prisma \
-            --shadow-database-url "$SHADOW_URL" \
             --script --exit-code > drift.sql 2> drift.err || code=$?
-          if [ -s drift.err ]; then while IFS= read -r l; do echo "::warning::$l"; done < drift.err; fi
           if [ "${code:-0}" = "2" ]; then
-            echo "::error::schema.prisma va prisma/migrations mos emas. Yetishmayotgan o'zgarishlar:"
+            echo "::error::schema.prisma va prisma/migrations mos emas. Yangi migratsiya yarating: npx prisma migrate dev --name <nom>"
             cat drift.sql
             exit 1
           fi
-          [ "${code:-0}" = "0" ] || exit "$code"
+          if [ "${code:-0}" != "0" ]; then cat drift.err; exit "$code"; fi
           echo "Migratsiyalar sxemaga mos."
-      - name: Migratsiyalarni toza bazaga qo'llash
-        run: npx prisma migrate deploy
