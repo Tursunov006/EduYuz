@@ -1,0 +1,64 @@
+# Prisma migratsiyalari tekshiruvi.
+# schema.prisma o'zgarsa, unga mos migratsiya (prisma/migrations/...) ham qo'shilgan bo'lishi shart.
+# Aks holda production bazasi `prisma migrate deploy` bilan sxemaga yetib bormaydi.
+#
+# Yangi migratsiya yaratish (mahalliy):  npx prisma migrate dev --name <nom>
+name: Prisma migrations
+
+on:
+  pull_request:
+    paths:
+      - 'edyuz-backend/prisma/**'
+      - '.github/workflows/prisma-migrations.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'edyuz-backend/prisma/**'
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: edyuz-backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app
+      SHADOW_URL: postgresql://postgres:postgres@localhost:5432/shadow
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: edyuz-backend/package-lock.json
+      - run: npm ci
+      - name: Sxemaning to'liq SQL'i (ma'lumot uchun, artifact)
+        run: npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > full-schema.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full-schema-sql
+          path: edyuz-backend/full-schema.sql
+      - name: Migratsiyalar sxemaga mos kelishini tekshirish
+        run: |
+          npx prisma migrate diff \
+            --from-migrations prisma/migrations \
+            --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url "$SHADOW_URL" \
+            --script --exit-code > drift.sql || code=$?
+          if [ "${code:-0}" = "2" ]; then
+            echo "::error::schema.prisma va prisma/migrations mos emas. Yetishmayotgan o'zgarishlar:"
+            cat drift.sql
+            exit 1
+          fi
+          [ "${code:-0}" = "0" ] || exit "$code"
+          echo "Migratsiyalar sxemaga mos."
+      - name: Migratsiyalarni toza bazaga qo'llash
+        run: npx prisma migrate deploy
