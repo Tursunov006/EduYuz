@@ -21,5 +21,6 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-# Bazani sxemaga moslab (Render'dagi kabi) serverni ishga tushiradi
-CMD ["sh", "-c", "node_modules/.bin/prisma db push --skip-generate && node dist/src/main.js"]
+# Yangi migratsiyalarni bazaga qo'llab (prisma/migrations), serverni ishga tushiradi.
+# `db push` endi ishlatilmaydi: u migratsiya tarixisiz bazani to'g'ridan-to'g'ri o'zgartirardi.
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node dist/src/main.js"]
