@@ -46,10 +46,15 @@ export class TeachersService {
     const teachers = await this.prisma.user.findMany({
       where,
       include: {
+        // Maosh faqat faol guruhlar va faol o'quvchilardan hisoblanadi —
+        // oylik to'lov yechish (payments.service) ham aynan shularni hisobga oladi.
+        // Arxivlangan guruh yoki arxivdagi/ketgan o'quvchi o'qituvchi maoshiga qo'shilmaydi.
         groups: {
+          where: { archivedAt: null },
           include: {
             course: true,
             students: {
+              where: { student: { status: 'active' } },
               include: {
                 student: true,
               },
