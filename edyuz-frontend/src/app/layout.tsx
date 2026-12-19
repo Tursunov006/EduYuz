@@ -17,7 +17,11 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 });
 
+export const viewport = { themeColor: '#4f46e5' };
+
 export const metadata: Metadata = {
+  applicationName: 'EduYuz',
+  appleWebApp: { capable: true, title: 'EduYuz', statusBarStyle: 'default' },
   title: "EduYuz - O'quv markazlari boshqaruvi",
   description: "Ta'lim CRM va ERP platformasi",
   icons: {
