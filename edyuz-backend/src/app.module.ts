@@ -24,6 +24,7 @@ import { InstagramModule } from './modules/instagram/instagram.module';
 import { HealthModule } from './modules/health/health.module';
 import { NewsModule } from './modules/news/news.module';
 import { AnnouncementsModule } from './modules/announcements/announcements.module';
+import { PortalModule } from './modules/portal/portal.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { AnnouncementsModule } from './modules/announcements/announcements.modul
     StudentsModule,
     AttendanceModule,
     PaymentsModule,
+    PortalModule,
   ],
   providers: [
     // Tartib muhim: avval so'rovlar chegarasi, keyin autentifikatsiya, keyin rol tekshiruvi.

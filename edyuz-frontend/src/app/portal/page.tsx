@@ -5,6 +5,7 @@ import { numVal } from '@/lib/format';
 import { useSearchParams } from 'next/navigation';
 import axios from 'axios';
 import '@/lib/api'; // axios uchun API manzili va token sozlamalari
+import { initPortalAuth, setPortalStudent } from '@/lib/portalAuth';
 import { 
   CalendarCheck, 
   BookOpen, 
@@ -78,6 +79,9 @@ function HomeworkSubmitForm({ homeworkId, studentId, onSuccess }: { homeworkId: 
 function PortalContent() {
   const searchParams = useSearchParams();
   const urlStudentId = searchParams.get('studentId');
+  const urlToken = searchParams.get('t');
+  // Portal tokeni tayyor bo'lgunicha o'quvchi ma'lumoti so'ralmaydi (backend tokensiz rad etadi)
+  const [portalReady, setPortalReady] = useState(false);
 
   const [allStudents, setAllStudents] = useState<any[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string>(urlStudentId || '');
@@ -228,8 +232,26 @@ function PortalContent() {
     fetchStudents();
   }, []);
 
+  // Ota-ona / o'quvchi: havoladagi token (yoki Telegram initData) orqali kirish
   useEffect(() => {
-    if (!selectedStudentId) return;
+    if (localStorage.getItem('token')) {
+      setPortalReady(true); // xodim — o'z login tokeni bilan ko'radi
+      return;
+    }
+    initPortalAuth(urlStudentId, urlToken).then((r) => {
+      if (r.studentId) setSelectedStudentId(r.studentId);
+      else setLoading(false);
+      setPortalReady(true);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!localStorage.getItem('token')) setPortalStudent(selectedStudentId);
+  }, [selectedStudentId]);
+
+  useEffect(() => {
+    if (!selectedStudentId || !portalReady) return;
 
     async function loadStudentProfile() {
       try {
@@ -261,7 +283,7 @@ function PortalContent() {
     }
 
     loadStudentProfile();
-  }, [selectedStudentId]);
+  }, [selectedStudentId, portalReady]);
 
   const groupInfo = studentData?.groups?.[0]?.group;
   const isDebt = Number(studentData?.balance || 0) < 0;

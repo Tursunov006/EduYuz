@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import axios from 'axios';
 import '@/lib/api'; // axios uchun API manzili va token sozlamalari
+import { initPortalAuth, setPortalStudent } from '@/lib/portalAuth';
 import Script from 'next/script';
 import Image from 'next/image';
 import { 
@@ -23,6 +24,9 @@ function MiniWebAppContent() {
   const { t } = useTranslation();
   const searchParams = useSearchParams();
   const urlStudentId = searchParams.get('studentId');
+  const urlToken = searchParams.get('t');
+  // Portal tokeni tayyor bo'lgunicha ma'lumot so'ralmaydi (backend tokensiz rad etadi)
+  const [portalReady, setPortalReady] = useState(false);
 
   const [activeTab, setActiveTab] = useState<MobileTab>('home');
   const [student, setStudent] = useState<any>(null);
@@ -46,8 +50,26 @@ function MiniWebAppContent() {
     }
   }, []);
 
+  // Kirish: havoladagi token yoki Telegram initData orqali
+  useEffect(() => {
+    if (localStorage.getItem('token')) {
+      setPortalReady(true); // xodim — o'z login tokeni bilan ko'radi
+      return;
+    }
+    initPortalAuth(urlStudentId, urlToken).then((r) => {
+      if (r.studentId) setSelectedStudentId(r.studentId);
+      setPortalReady(true);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!localStorage.getItem('token')) setPortalStudent(selectedStudentId);
+  }, [selectedStudentId]);
+
   // Talaba ma'lumotlarini yuklash
   useEffect(() => {
+    if (!portalReady) return;
     async function loadData() {
       try {
         setLoading(true);
@@ -92,7 +114,7 @@ function MiniWebAppContent() {
     }
 
     loadData();
-  }, [selectedStudentId]);
+  }, [selectedStudentId, portalReady]);
 
   const groupInfo = student?.groups?.[0]?.group;
 

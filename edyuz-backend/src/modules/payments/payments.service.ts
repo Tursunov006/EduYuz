@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
   Logger,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -13,6 +14,7 @@ import { PaymentType } from '@prisma/client';
 
 import { TelegramService } from '../telegram/telegram.service';
 import { SmsService } from '../sms/sms.service';
+import { PortalAccessService } from '../../common/portal/portal-access.service';
 
 @Injectable()
 export class PaymentsService {
@@ -23,6 +25,7 @@ export class PaymentsService {
     private telegramService: TelegramService,
     private smsService: SmsService,
     private configService: ConfigService,
+    @Optional() private portalAccess?: PortalAccessService,
   ) {}
 
   private md5(value: string): string {
@@ -619,7 +622,10 @@ export class PaymentsService {
           store_id: Number(storeId),
           account: studentId,
           amount: Math.round(amount * 100), // so'mdan tiyinga
-          success_url: `${portalUrl}/portal?studentId=${studentId}`,
+          // To'lovdan keyin portalga qaytganda ham ma'lumotlar ochilishi uchun token qo'shiladi
+          success_url:
+            `${portalUrl}/portal?studentId=${studentId}` +
+            (this.portalAccess ? `&t=${encodeURIComponent(this.portalAccess.sign(studentId))}` : ''),
           items: [
             {
               items_id: '1',

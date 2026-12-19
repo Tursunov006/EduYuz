@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Post } from '@nestjs/common';
 import { LmsService } from './lms.service';
 import { CreateLessonDto } from './dto/create-lesson.dto';
 import { CreateHomeworkDto } from './dto/create-homework.dto';
@@ -8,6 +8,7 @@ import { CreateQuizDto, SubmitQuizDto } from './dto/quiz.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AccessService, AuthUser } from '../../common/access/access.service';
+import { PortalAccessService } from '../../common/portal/portal-access.service';
 
 // O'quvchi tomoni (darslarni ko'rish, vazifa/test topshirish) portal uchun ochiq qoladi.
 // O'qituvchi tomoni (dars/vazifa/test yaratish, o'chirish, baholash) endi login talab qiladi —
@@ -17,15 +18,21 @@ export class LmsController {
   constructor(
     private readonly lmsService: LmsService,
     private readonly access: AccessService,
+    private readonly portal: PortalAccessService,
   ) {}
 
   @Public()
   @Get('groups/:groupId/lessons')
-  async getLessons(@Param('groupId') groupId: string, @CurrentUser() user?: AuthUser) {
+  async getLessons(
+    @Param('groupId') groupId: string,
+    @CurrentUser() user?: AuthUser,
+    @Headers(PortalAccessService.HEADER) portalToken?: string,
+  ) {
     if (user) {
       await this.access.group(user, groupId);
       return this.lmsService.getLessonsByGroup(groupId);
     }
+    await this.portal.assertGroupMember(portalToken, groupId);
     // Anonim (o'quvchi) uchun: test javoblari va boshqa o'quvchilar telefonlari yashiriladi
     return this.lmsService.getLessonsByGroupPublic(groupId);
   }
@@ -50,7 +57,14 @@ export class LmsController {
 
   @Public()
   @Post('homeworks/submit')
-  async submitHomework(@Body() dto: SubmitHomeworkDto) {
+  async submitHomework(
+    @Body() dto: SubmitHomeworkDto,
+    @CurrentUser() user?: AuthUser,
+    @Headers(PortalAccessService.HEADER) portalToken?: string,
+  ) {
+    // Faqat o'quvchining o'zi (portal tokeni bilan) yoki o'z markazi xodimi topshira oladi
+    if (user) await this.access.student(user, dto.studentId);
+    else this.portal.assertStudent(portalToken, dto.studentId);
     return this.lmsService.submitHomework(dto);
   }
 
@@ -78,7 +92,13 @@ export class LmsController {
 
   @Public()
   @Post('quiz/submit')
-  async submitQuiz(@Body() dto: SubmitQuizDto) {
+  async submitQuiz(
+    @Body() dto: SubmitQuizDto,
+    @CurrentUser() user?: AuthUser,
+    @Headers(PortalAccessService.HEADER) portalToken?: string,
+  ) {
+    if (user) await this.access.student(user, dto.studentId);
+    else this.portal.assertStudent(portalToken, dto.studentId);
     return this.lmsService.submitQuiz(dto.quizId, dto.studentId, dto.answers);
   }
 }

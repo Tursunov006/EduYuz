@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post } from '@nestjs/common';
 import { RoleType } from '@prisma/client';
 import { CertificatesService } from './certificates.service';
 import { IssueCertificateDto, UpdateCertificateDto } from './dto/issue-certificate.dto';
@@ -6,12 +6,14 @@ import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AccessService, AuthUser } from '../../common/access/access.service';
+import { PortalAccessService } from '../../common/portal/portal-access.service';
 
 @Controller('certificates')
 export class CertificatesController {
   constructor(
     private readonly certificatesService: CertificatesService,
     private readonly access: AccessService,
+    private readonly portal: PortalAccessService,
   ) {}
 
   // Sertifikat berish — faqat admin. Avval ochiq edi: istalgan odam o'ziga
@@ -55,8 +57,13 @@ export class CertificatesController {
 
   @Public()
   @Get('student/:studentId')
-  async findByStudent(@Param('studentId') studentId: string, @CurrentUser() user?: AuthUser) {
+  async findByStudent(
+    @Param('studentId') studentId: string,
+    @CurrentUser() user?: AuthUser,
+    @Headers(PortalAccessService.HEADER) portalToken?: string,
+  ) {
     if (user) await this.access.student(user, studentId);
+    else this.portal.assertStudent(portalToken, studentId);
     return this.certificatesService.findByStudent(studentId);
   }
 }
